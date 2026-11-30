@@ -1,5 +1,5 @@
 import "server-only";
-import { and, count, desc, eq, gt, inArray, isNotNull, ne, or, isNull } from "drizzle-orm";
+import { and, count, desc, eq, gt, inArray, isNotNull, ne, or, isNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { areaExtensions, boosts, leadEvents, leads, municipalities, partners, provinces, subscriptions, type LeadAnswer } from "@/lib/db/schema";
 import { type BoostPlacement } from "@/lib/domain/offers";
@@ -8,6 +8,10 @@ import { listingStatus } from "@/lib/domain/billing";
 import { decideLeadCharge, isDuplicateLead, DUPLICATE_WINDOW_DAYS } from "@/lib/domain/lead-rules";
 
 export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+export async function lockBillingPartner(tx: Tx, partnerId: string): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${partnerId}))`);
+}
 
 export type NewLead = {
   partnerId: string;
@@ -59,6 +63,7 @@ export async function freeLeadsUsed(tx: Tx | typeof db, partnerId: string): Prom
  * le 3, riparte. Restituisce true se lo stato è cambiato.
  */
 export async function syncFreePlan(tx: Tx, partnerId: string): Promise<boolean> {
+  await lockBillingPartner(tx, partnerId);
   const [sub] = await tx
     .select({ id: subscriptions.id, status: subscriptions.status })
     .from(subscriptions)
@@ -66,7 +71,10 @@ export async function syncFreePlan(tx: Tx, partnerId: string): Promise<boolean> 
   if (!sub) return false;
   const status = (await freeLeadsUsed(tx, partnerId)) >= FREE_LEADS ? "suspended" : "active";
   if (status === sub.status) return false;
-  await tx.update(subscriptions).set({ status }).where(eq(subscriptions.id, sub.id));
+  const [changed] = await tx.update(subscriptions).set({ status })
+    .where(and(eq(subscriptions.id, sub.id), eq(subscriptions.status, sub.status)))
+    .returning({ id: subscriptions.id });
+  if (!changed) return false;
   const [p] = await tx.select({ verification: partners.verificationStatus, suspendedByTeam: partners.suspendedByTeam }).from(partners).where(eq(partners.id, partnerId)).for("update");
   if (p) await tx.update(partners).set({ accountStatus: listingStatus(status, p.verification, p.suspendedByTeam) }).where(eq(partners.id, partnerId));
   return true;
@@ -74,10 +82,15 @@ export async function syncFreePlan(tx: Tx, partnerId: string): Promise<boolean> 
 
 /** Scelto un piano a pagamento, le richieste arrivate bloccate col piano gratuito mostrano i contatti. */
 export async function unlockLeads(tx: Tx, partnerId: string, now = new Date()) {
+  // La moderazione prende prima il lock sulla richiesta. Se la sta decidendo, Stripe può riprovare al prossimo webhook.
+  const pending = await tx.select({ id: leads.id }).from(leads)
+    .where(and(eq(leads.partnerId, partnerId), eq(leads.charge, "locked")))
+    .for("update", { noWait: true });
+  if (!pending.length) return;
   const unlocked = await tx
     .update(leads)
     .set({ charge: "quota" })
-    .where(and(eq(leads.partnerId, partnerId), eq(leads.charge, "locked")))
+    .where(inArray(leads.id, pending.map((lead) => lead.id)))
     .returning({ id: leads.id });
   if (unlocked.length > 0)
     await tx.insert(leadEvents).values(unlocked.map((l) => ({ leadId: l.id, type: "unlocked", message: "Contatti del cliente sbloccati con il piano a pagamento", actor: "Sistema", createdAt: now })));
@@ -90,6 +103,9 @@ export async function unlockLeads(tx: Tx, partnerId: string, now = new Date()) {
  */
 export async function confirmLead(leadId: string, now = new Date()): Promise<{ outcome: ConfirmOutcome; partnerId: string; freeEnded?: boolean }> {
   return db.transaction(async (tx) => {
+    const [owner] = await tx.select({ partnerId: leads.partnerId }).from(leads).where(eq(leads.id, leadId));
+    if (!owner) throw new Error("Richiesta non trovata");
+    await lockBillingPartner(tx, owner.partnerId);
     const [lead] = await tx.select().from(leads).where(eq(leads.id, leadId)).for("update");
     if (!lead) throw new Error("Richiesta non trovata");
     if (lead.verifiedAt) {
@@ -204,8 +220,8 @@ async function insertBoost(
     .limit(1);
   const startsAt = last?.endsAt ?? now;
   const endsAt = new Date(startsAt.getTime() + durationMs);
-  await tx.insert(boosts).values({ partnerId, placement, categoryId: p.categoryId, provinceId: p.provinceId, startsAt, endsAt, tokensSpent, createdAt: now });
-  return { startsAt, endsAt };
+  const [row] = await tx.insert(boosts).values({ partnerId, placement, categoryId: p.categoryId, provinceId: p.provinceId, startsAt, endsAt, tokensSpent, createdAt: now }).returning({ id: boosts.id });
+  return { id: row.id, startsAt, endsAt };
 }
 
 /**
@@ -213,7 +229,7 @@ async function insertBoost(
  * `days` giorni; se in quella provincia c'è già un'estensione in corso, il nuovo periodo parte alla sua scadenza. Va chiamata
  * dentro la transazione che segna il pagamento come elaborato. I codici che non sono province del database vengono ignorati.
  */
-export async function grantAreaExtensions(tx: Tx, partnerId: string, provinceIds: number[], days: number, now = new Date()) {
+export async function grantAreaExtensions(tx: Tx, partnerId: string, provinceIds: number[], days: number, now = new Date(), grantedIds?: string[]) {
   await lockPartner(tx, partnerId);
   const known = await tx.select({ id: provinces.id }).from(provinces).where(inArray(provinces.id, provinceIds));
   for (const { id } of known) {
@@ -225,7 +241,8 @@ export async function grantAreaExtensions(tx: Tx, partnerId: string, provinceIds
       .limit(1);
     const startsAt = last?.endsAt ?? now;
     const endsAt = new Date(startsAt.getTime() + days * 86_400_000);
-    await tx.insert(areaExtensions).values({ partnerId, provinceId: id, startsAt, endsAt, tokensSpent: 0, createdAt: now });
+    const [row] = await tx.insert(areaExtensions).values({ partnerId, provinceId: id, startsAt, endsAt, tokensSpent: 0, createdAt: now }).returning({ id: areaExtensions.id });
+    grantedIds?.push(row.id);
   }
   return known.length;
 }

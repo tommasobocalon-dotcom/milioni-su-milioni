@@ -1,18 +1,18 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { revalidateTag } from "next/cache";
-import { and, eq, inArray, isNotNull, isNull, or } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, isNull, like, or, sql } from "drizzle-orm";
 import Stripe from "stripe";
 import { db } from "@/lib/db/client";
-import { partners, plans, provinces, stripeProcessed, subscriptions } from "@/lib/db/schema";
+import { areaExtensions, boosts, partners, plans, provinces, stripeProcessed, subscriptions } from "@/lib/db/schema";
 import { accountStatusFrom, cancellationDate, areaExtensionFromCheckout, listingStatus, homeSponsorFromCheckout, searchBoostFromCheckout, periodFromItems, planFromLookupKey, planLookupKey, subscriptionStatusFromStripe, TRIAL_DAYS } from "@/lib/domain/billing";
-import { AREA_EXTENSION_OFFER, changePromo, HOME_SPONSOR_PACKAGES, homeSponsorPrice, launchDate, planPromo, type PlanPromo, provinceIdsFrom, SEARCH_BOOST_PACKAGES } from "@/lib/domain/offers";
-import { hadFreePlan } from "@/lib/data/partner-area";
-import { grantAreaExtensions, grantHomeSponsor, grantSearchBoost, unlockLeads } from "@/lib/leads/service";
+import { AREA_EXTENSION_OFFER, changePromo, HOME_SPONSOR_PACKAGES, homeSponsorPrice, launchDate, planPromo, provinceIdsFrom, SEARCH_BOOST_PACKAGES } from "@/lib/domain/offers";
+import { grantAreaExtensions, grantHomeSponsor, grantSearchBoost, lockBillingPartner, unlockLeads, type Tx } from "@/lib/leads/service";
 import { alertTeam } from "@/lib/notify";
 
 /**
  * Stripe Billing e Checkout (PRD §7, §13.1). Le azioni creano solo le sessioni di pagamento: abbonamenti e
- * token cambiano quando Stripe conferma l'incasso, via webhook o rileggendo la sessione al ritorno dal Checkout.
+ * pacchetti cambiano quando Stripe conferma l'incasso, via webhook o rileggendo la sessione al ritorno dal Checkout.
  */
 
 let client: Stripe | undefined;
@@ -25,6 +25,8 @@ export function stripe(): Stripe {
   client ??= new Stripe(key);
   return client;
 }
+
+const idOf = (v: string | { id: string } | null | undefined) => (typeof v === "string" ? v : (v?.id ?? null));
 
 const appUrl = () => process.env.APP_URL ?? "http://localhost:3000";
 
@@ -56,8 +58,8 @@ export class BillingError extends Error {}
 type Payer = { partnerId: string; email: string; name: string };
 
 /** Cliente Stripe del partner, creato al primo pagamento. */
-async function customerFor({ partnerId, email, name }: Payer): Promise<string> {
-  const [p] = await db
+async function customerFor({ partnerId, email, name }: Payer, tx: Tx | typeof db = db): Promise<string> {
+  const [p] = await tx
     .select({ customer: partners.stripeCustomerId, businessName: partners.businessName, vat: partners.vatNumber })
     .from(partners)
     .where(eq(partners.id, partnerId));
@@ -74,7 +76,7 @@ async function customerFor({ partnerId, email, name }: Payer): Promise<string> {
     },
     { idempotencyKey: `customer:${partnerId}` },
   );
-  await db.update(partners).set({ stripeCustomerId: customer.id }).where(eq(partners.id, partnerId));
+  await tx.update(partners).set({ stripeCustomerId: customer.id }).where(eq(partners.id, partnerId));
   return customer.id;
 }
 
@@ -167,58 +169,69 @@ async function promoCoupon(planCode: string, period: "monthly" | "yearly", amoun
   return coupon.id;
 }
 
+async function hasFreePlan(tx: Tx, partnerId: string): Promise<boolean> {
+  const [row] = await tx.select({ id: subscriptions.id }).from(subscriptions)
+    .where(and(eq(subscriptions.partnerId, partnerId), eq(subscriptions.free, true))).limit(1);
+  return !!row;
+}
+
 export async function createSubscriptionCheckout(payer: Payer, planCode: string, period: "monthly" | "yearly"): Promise<string> {
-  const [plan] = await db.select().from(plans).where(eq(plans.code, planCode));
-  if (!plan) throw new BillingError("Piano non valido");
-  const price = await planPrice(plan, period);
-  if (!price) throw new BillingError("Il piano non è ancora collegato a Stripe (npm run stripe:setup)");
-  const [open] = await db
-    .select({ id: subscriptions.id })
-    .from(subscriptions)
-    .where(
-      and(
-        eq(subscriptions.partnerId, payer.partnerId),
-        isNotNull(subscriptions.stripeSubscriptionId),
-        inArray(subscriptions.status, ["active", "suspended"]),
-      ),
-    );
-  if (open) throw new BillingError("Hai già un abbonamento: cambia piano o metodo di pagamento dal portale");
-  // Anche Stripe, non solo il database: se il webhook non è ancora arrivato un secondo Checkout creava un secondo
-  // abbonamento e un doppio addebito (successo a un'azienda di prova il 5/11/2026).
-  const customer = await customerFor(payer);
-  const live = await stripe().subscriptions.list({ customer, status: "all", limit: 20 });
-  if (live.data.some((s) => ["active", "trialing", "past_due", "unpaid", "incomplete"].includes(s.status)))
-    throw new BillingError("Hai già un abbonamento: cambia piano o metodo di pagamento dal portale");
-  // Prova gratuita una sola volta per azienda: chi ha già avuto un abbonamento Stripe paga da subito, e così chi
-  // arriva dal piano gratuito di lancio, che il sito l'ha già provato (ma con le promo garantite).
-  const [past] = await db
-    .select({ id: subscriptions.id })
-    .from(subscriptions)
-    .where(and(eq(subscriptions.partnerId, payer.partnerId), isNotNull(subscriptions.stripeSubscriptionId)))
-    .limit(1);
-  const fromFree = await hadFreePlan(payer.partnerId);
-  const metadata = { kind: "subscription", partnerId: payer.partnerId };
-  const promo = planPromo(plan, period, new Date(), launchDate(), { guaranteed: fromFree });
-  const session = await stripe().checkout.sessions.create({
-    mode: "subscription",
-    customer,
-    locale: "it",
-    allowed_payment_method_types: PAYMENT_METHODS,
-    line_items: [{ price, quantity: 1 }],
-    metadata,
-    ...(promo ? { discounts: [{ coupon: await promoCoupon(plan.code, period, promo.listCents - promo.payNowCents) }] } : {}),
-    // Carta chiesta subito (impostazione predefinita di Checkout): alla fine della prova l'addebito parte da solo.
-    // Il regalo dell'annuale Premium viaggia nei metadati e arriva col primo incasso (grantInvoiceGift).
-    subscription_data: {
-      metadata: promo?.giftHomeDays ? { ...metadata, giftHomeDays: String(promo.giftHomeDays) } : metadata,
-      default_tax_rates: await taxRates(),
-      ...(past || fromFree ? {} : { trial_period_days: TRIAL_DAYS }),
-    },
-    success_url: `${appUrl()}/api/stripe/ritorno?session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${appUrl()}/area-partner/abbonamento`,
+  return db.transaction(async (tx) => {
+    await lockBillingPartner(tx, payer.partnerId);
+    const [plan] = await tx.select().from(plans).where(eq(plans.code, planCode));
+    if (!plan) throw new BillingError("Piano non valido");
+    const price = await planPrice(plan, period);
+    if (!price) throw new BillingError("Il piano non è ancora collegato a Stripe (npm run stripe:setup)");
+    const [open] = await tx.select({ id: subscriptions.id }).from(subscriptions).where(and(
+      eq(subscriptions.partnerId, payer.partnerId),
+      isNotNull(subscriptions.stripeSubscriptionId),
+      inArray(subscriptions.status, ["active", "suspended"]),
+    ));
+    const alreadySubscribed = () => new BillingError("Hai già un abbonamento: cambia piano o metodo di pagamento dal portale");
+    if (open) throw alreadySubscribed();
+
+    const customer = await customerFor(payer, tx);
+    for await (const session of stripe().checkout.sessions.list({ customer, status: "open", limit: 100 })) {
+      if (session.mode !== "subscription" || (session.metadata?.partnerId && session.metadata.partnerId !== payer.partnerId)) continue;
+      try {
+        await stripe().checkout.sessions.expire(session.id, {}, { idempotencyKey: `expire-checkout:${session.id}` });
+      } catch (error) {
+        const latest = await stripe().checkout.sessions.retrieve(session.id);
+        if (latest.status === "complete") throw alreadySubscribed();
+        if (latest.status !== "expired") throw error;
+      }
+    }
+    // Dopo la scadenza dei Checkout: uno potrebbe essersi appena concluso senza che sia già arrivato il webhook.
+    for await (const sub of stripe().subscriptions.list({ customer, status: "all", limit: 100 })) {
+      if (sub.status !== "canceled" && sub.status !== "incomplete_expired") throw alreadySubscribed();
+    }
+
+    const [past] = await tx.select({ id: subscriptions.id }).from(subscriptions)
+      .where(and(eq(subscriptions.partnerId, payer.partnerId), isNotNull(subscriptions.stripeSubscriptionId))).limit(1);
+    const fromFree = await hasFreePlan(tx, payer.partnerId);
+    const metadata = { kind: "subscription", partnerId: payer.partnerId };
+    const promo = planPromo(plan, period, new Date(), launchDate(), { guaranteed: fromFree });
+    const coupon = promo ? await promoCoupon(plan.code, period, promo.listCents - promo.payNowCents) : null;
+    const session = await stripe().checkout.sessions.create({
+      mode: "subscription",
+      customer,
+      locale: "it",
+      allowed_payment_method_types: PAYMENT_METHODS,
+      line_items: [{ price, quantity: 1 }],
+      metadata,
+      ...(coupon ? { discounts: [{ coupon }] } : {}),
+      subscription_data: {
+        metadata: promo?.giftHomeDays ? { ...metadata, giftHomeDays: String(promo.giftHomeDays), giftHomePrice: price } : metadata,
+        default_tax_rates: await taxRates(),
+        // La prova spetta solo al primo abbonamento di chi non viene dal piano gratuito di lancio.
+        ...(past || fromFree ? {} : { trial_period_days: TRIAL_DAYS }),
+      },
+      success_url: `${appUrl()}/api/stripe/ritorno?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${appUrl()}/area-partner/abbonamento`,
+    }, { idempotencyKey: `subscription-checkout:${payer.partnerId}:${randomUUID()}` });
+    if (!session.url) throw new Error("Stripe non ha restituito l'indirizzo del Checkout");
+    return session.url;
   });
-  if (!session.url) throw new Error("Stripe non ha restituito l'indirizzo del Checkout");
-  return session.url;
 }
 
 /** Customer Portal: metodo di pagamento, fatture, cambio piano, disdetta. */
@@ -247,48 +260,67 @@ async function portalConfiguration(): Promise<{ configuration?: string }> {
  * invece immediato, con `changePlanWithPromo`. Il webhook allinea poi il piano nel database.
  */
 export async function createPlanChangeSession(partnerId: string, planCode: string, period: "monthly" | "yearly"): Promise<string> {
-  const [row] = await db
-    .select({
-      customer: partners.stripeCustomerId,
-      subscriptionId: subscriptions.stripeSubscriptionId,
-    })
-    .from(subscriptions)
-    .innerJoin(partners, eq(partners.id, subscriptions.partnerId))
-    .where(and(eq(subscriptions.partnerId, partnerId), eq(subscriptions.status, "active"), isNotNull(subscriptions.stripeSubscriptionId)));
-  if (!row?.customer || !row.subscriptionId) throw new BillingError("Nessun abbonamento attivo da cambiare");
-  const [plan] = await db.select().from(plans).where(eq(plans.code, planCode));
-  if (!plan) throw new BillingError("Piano non valido");
-  const price = await planPrice(plan, period);
-  if (!price) throw new BillingError("Il piano non è ancora collegato a Stripe (npm run stripe:setup)");
-  const current = await stripe().subscriptions.retrieve(row.subscriptionId);
-  // Una discesa già programmata (piano di Stripe) bloccherebbe il cambio o lo annullerebbe al rinnovo: si toglie,
-  // vale il cambio di adesso. Senza, chi scendeva e poi risaliva in promo tornava giù al rinnovo (12/11/2026).
-  if (current.schedule) await stripe().subscriptionSchedules.release(typeof current.schedule === "string" ? current.schedule : current.schedule.id);
-  const item = current.items.data[0];
-  if (!item) throw new Error(`Abbonamento Stripe ${row.subscriptionId} senza voci`);
-  if (item.price.id === price) throw new BillingError("È già il tuo piano");
-  const promo = changePromo(planPromo(plan, period, new Date(), launchDate(), { guaranteed: await hadFreePlan(partnerId) }), await changePromoUsed(partnerId));
-  if (promo) {
-    await changePlanWithPromo(partnerId, row.subscriptionId, item.id, price, plan.code, period, promo);
-    return `${appUrl()}/area-partner/abbonamento?pagamento=cambio`;
-  }
-  const session = await stripe().billingPortal.sessions.create({
-    customer: row.customer,
-    locale: "it",
-    return_url: `${appUrl()}/area-partner/abbonamento`,
-    ...(await portalConfiguration()),
-    flow_data: {
-      type: "subscription_update_confirm",
-      subscription_update_confirm: { subscription: row.subscriptionId, items: [{ id: item.id, price, quantity: 1 }] },
-      after_completion: { type: "redirect", redirect: { return_url: `${appUrl()}/area-partner/abbonamento?pagamento=cambio` } },
-    },
+  const prepared = await db.transaction(async (tx) => {
+    await lockBillingPartner(tx, partnerId);
+    const [row] = await tx.select({ customer: partners.stripeCustomerId, subscriptionId: subscriptions.stripeSubscriptionId })
+      .from(subscriptions).innerJoin(partners, eq(partners.id, partnerId))
+      .where(and(eq(subscriptions.partnerId, partnerId), eq(subscriptions.status, "active"), isNotNull(subscriptions.stripeSubscriptionId)));
+    if (!row?.customer || !row.subscriptionId) throw new BillingError("Nessun abbonamento attivo da cambiare");
+    const [plan] = await tx.select().from(plans).where(eq(plans.code, planCode));
+    if (!plan) throw new BillingError("Piano non valido");
+    const price = await planPrice(plan, period);
+    if (!price) throw new BillingError("Il piano non è ancora collegato a Stripe (npm run stripe:setup)");
+    const current = await stripe().subscriptions.retrieve(row.subscriptionId);
+    const item = current.items.data[0];
+    if (!item) throw new Error(`Abbonamento Stripe ${row.subscriptionId} senza voci`);
+    if (current.status !== "active" && current.status !== "trialing") throw new BillingError("Nessun abbonamento attivo da cambiare");
+
+    const pending = await pendingPromoChange(tx, partnerId);
+    if (pending) {
+      if (pending.change.subscriptionId !== current.id || pending.change.price !== price)
+        throw new BillingError("C'è già un cambio piano in corso. Attendi la conferma o riprova la stessa scelta");
+      return { reservation: pending };
+    }
+    if (item.price.id === price) throw new BillingError("È già il tuo piano");
+
+    const promo = changePromo(planPromo(plan, period, new Date(), launchDate(), { guaranteed: await hasFreePlan(tx, partnerId) }), await changePromoUsed(partnerId, tx));
+    if (promo) {
+      const trialing = current.status === "trialing";
+      const change: PromoChange = {
+        id: randomUUID(), subscriptionId: current.id, itemId: item.id, fromPrice: item.price.id, price, trialing,
+        coupon: await promoCoupon(plan.code, period, promo.listCents - promo.payNowCents, trialing ? "repeating" : "once"),
+        giftDays: promo.giftHomeDays,
+        scheduleId: idOf(current.schedule),
+      };
+      // La prenotazione deve essere già confermata nel DB quando parte l'aggiornamento su Stripe.
+      const key = `${pendingPromoPrefix(partnerId)}${JSON.stringify(change)}`;
+      const [reservation] = await tx.insert(stripeProcessed).values({ key }).returning({ key: stripeProcessed.key, createdAt: stripeProcessed.createdAt });
+      return { reservation: { ...reservation, change } };
+    }
+
+    // Stripe non accetta un cambio dal portale con una discesa già programmata.
+    if (current.schedule) throw new BillingError("Hai già un cambio programmato. Potrai scegliere un altro piano quando sarà entrato in vigore");
+    const session = await stripe().billingPortal.sessions.create({
+      customer: row.customer,
+      locale: "it",
+      return_url: `${appUrl()}/area-partner/abbonamento`,
+      ...(await portalConfiguration()),
+      flow_data: {
+        type: "subscription_update_confirm",
+        subscription_update_confirm: { subscription: row.subscriptionId, items: [{ id: item.id, price, quantity: 1 }] },
+        after_completion: { type: "redirect", redirect: { return_url: `${appUrl()}/area-partner/abbonamento?pagamento=cambio` } },
+      },
+    });
+    return { url: session.url };
   });
-  return session.url;
+  if (!prepared.reservation) return prepared.url;
+  await changePlanWithPromo(partnerId, prepared.reservation);
+  return `${appUrl()}/area-partner/abbonamento?pagamento=cambio`;
 }
 
 /** Abbonamento Stripe ancora in corso dell'azienda (attivo, in prova o sospeso), per disdetta e annullamento. */
-async function currentStripeSubscription(partnerId: string): Promise<string> {
-  const [row] = await db
+async function currentStripeSubscription(tx: Tx, partnerId: string): Promise<string> {
+  const [row] = await tx
     .select({ id: subscriptions.stripeSubscriptionId })
     .from(subscriptions)
     .where(and(eq(subscriptions.partnerId, partnerId), inArray(subscriptions.status, ["active", "suspended"]), isNotNull(subscriptions.stripeSubscriptionId)));
@@ -302,31 +334,65 @@ async function currentStripeSubscription(partnerId: string): Promise<string> {
  * Restituisce la data di chiusura.
  */
 export async function cancelSubscriptionAtPeriodEnd(partnerId: string, reason: string): Promise<Date> {
-  const id = await currentStripeSubscription(partnerId);
-  const current = await stripe().subscriptions.retrieve(id);
-  if (current.schedule) await stripe().subscriptionSchedules.release(typeof current.schedule === "string" ? current.schedule : current.schedule.id);
-  await stripe().subscriptions.update(id, {
-    cancel_at_period_end: true,
-    cancellation_details: { comment: reason.slice(0, 500) || undefined },
+  const synced = await db.transaction(async (tx) => {
+    await lockBillingPartner(tx, partnerId);
+    const id = await currentStripeSubscription(tx, partnerId);
+    const current = await stripe().subscriptions.retrieve(id);
+    const scheduleId = idOf(current.schedule);
+    if (scheduleId) await stripe().subscriptionSchedules.release(scheduleId, {}, { idempotencyKey: `release-schedule:${scheduleId}` });
+    if (!current.cancel_at_period_end || scheduleId) {
+      await stripe().subscriptions.update(id, {
+        cancel_at_period_end: true,
+        cancellation_details: { comment: reason.slice(0, 500) || undefined },
+      }, { idempotencyKey: `cancel-subscription:${id}:${randomUUID()}` });
+    }
+    return syncSubscriptionLocked(tx, partnerId, id);
   });
-  await syncSubscription(id);
-  const [row] = await db.select({ cancelAt: subscriptions.cancelAt }).from(subscriptions).where(eq(subscriptions.stripeSubscriptionId, id));
-  if (!row?.cancelAt) throw new Error(`Disdetta di ${id} non registrata`);
-  return row.cancelAt;
+  refreshPublicPages(synced.slug);
+  if (!synced.cancelAt) throw new Error(`Disdetta di ${synced.subscriptionId} non registrata`);
+  return synced.cancelAt;
 }
 
 /** Ripensamento prima della scadenza: l'abbonamento torna a rinnovarsi da solo, come prima della disdetta. */
 export async function resumeSubscription(partnerId: string): Promise<void> {
-  const id = await currentStripeSubscription(partnerId);
-  await stripe().subscriptions.update(id, { cancel_at_period_end: false });
-  await syncSubscription(id);
+  const synced = await db.transaction(async (tx) => {
+    await lockBillingPartner(tx, partnerId);
+    const id = await currentStripeSubscription(tx, partnerId);
+    const current = await stripe().subscriptions.retrieve(id);
+    if (current.cancel_at_period_end) {
+      await stripe().subscriptions.update(id, { cancel_at_period_end: false }, { idempotencyKey: `resume-subscription:${id}:${randomUUID()}` });
+    }
+    return syncSubscriptionLocked(tx, partnerId, id);
+  });
+  refreshPublicPages(synced.slug);
 }
 
 const changePromoKey = (partnerId: string) => `change-promo:${partnerId}`;
+const pendingPromoPrefix = (partnerId: string) => `change-promo-pending:${partnerId}:`;
+
+type PromoChange = {
+  id: string;
+  subscriptionId: string;
+  itemId: string;
+  fromPrice: string;
+  price: string;
+  trialing: boolean;
+  coupon: string;
+  giftDays: number;
+  scheduleId: string | null;
+};
+
+async function pendingPromoChange(tx: Tx, partnerId: string) {
+  const prefix = pendingPromoPrefix(partnerId);
+  const [row] = await tx.select().from(stripeProcessed).where(like(stripeProcessed.key, `${prefix}%`)).limit(1);
+  return row ? { ...row, change: JSON.parse(row.key.slice(prefix.length)) as PromoChange } : null;
+}
+
+type PromoReservation = NonNullable<Awaited<ReturnType<typeof pendingPromoChange>>>;
 
 /** L'azienda ha già avuto la promo in un cambio piano. */
-export async function changePromoUsed(partnerId: string): Promise<boolean> {
-  const [row] = await db.select({ key: stripeProcessed.key }).from(stripeProcessed).where(eq(stripeProcessed.key, changePromoKey(partnerId)));
+export async function changePromoUsed(partnerId: string, tx: Tx | typeof db = db): Promise<boolean> {
+  const [row] = await tx.select({ key: stripeProcessed.key }).from(stripeProcessed).where(eq(stripeProcessed.key, changePromoKey(partnerId)));
   return Boolean(row);
 }
 
@@ -349,39 +415,53 @@ export async function pendingPlanChange(subscriptionId: string): Promise<{ planC
  * periodo parte oggi, si paga subito il prezzo promo meno i giorni non usati del piano di prima; se la carta non passa
  * Stripe rifiuta il cambio e resta tutto com'era.
  */
-async function changePlanWithPromo(
-  partnerId: string,
-  subscriptionId: string,
-  itemId: string,
-  price: string,
-  planCode: string,
-  period: "monthly" | "yearly",
-  promo: PlanPromo,
-): Promise<void> {
-  const sub = await stripe().subscriptions.retrieve(subscriptionId);
-  const trialing = sub.status === "trialing";
-  const metadata = promo.giftHomeDays ? { ...sub.metadata, giftHomeDays: String(promo.giftHomeDays) } : sub.metadata;
-  const params: Stripe.SubscriptionUpdateParams = {
-    items: [{ id: itemId, price, quantity: 1 }],
-    metadata,
-    discounts: [{ coupon: await promoCoupon(planCode, period, promo.listCents - promo.payNowCents, trialing ? "repeating" : "once") }],
-    proration_behavior: trialing ? "none" : "create_prorations",
-    expand: ["latest_invoice"],
-  };
-  if (!trialing) Object.assign(params, { billing_cycle_anchor: { type: "now" }, payment_behavior: "error_if_incomplete" });
-  const updated = await stripe()
-    .subscriptions.update(subscriptionId, params)
-    .catch((err) => {
-      if (err instanceof Stripe.errors.StripeCardError) throw new BillingError("Pagamento non riuscito: controlla la carta in Gestisci pagamenti e riprova");
-      throw err;
-    });
-  await db.insert(stripeProcessed).values({ key: changePromoKey(partnerId) }).onConflictDoNothing();
-  // Effetti subito, senza aspettare il webhook (che li ripete senza doppioni).
-  await syncSubscription(subscriptionId);
-  if (!trialing && updated.latest_invoice && typeof updated.latest_invoice !== "string") await grantInvoiceGift(updated.latest_invoice);
-}
+async function changePlanWithPromo(partnerId: string, reservation: PromoReservation): Promise<void> {
+  const { change, key, createdAt } = reservation;
+  const result = await db.transaction(async (tx) => {
+    await lockBillingPartner(tx, partnerId);
+    const pending = await pendingPromoChange(tx, partnerId);
+    let current = await stripe().subscriptions.retrieve(change.subscriptionId, { expand: ["latest_invoice"] });
+    if (current.metadata.changePromoId !== change.id) {
+      if (pending?.key !== key) return { error: new BillingError("La richiesta di cambio piano è scaduta. Riprova") };
+      const item = current.items.data[0];
+      // Stripe può rimuovere le chiavi dopo 24 ore. Oltre quella finestra serve verificare l'esito prima di riprovare.
+      if (Date.now() - createdAt.getTime() >= 23 * 3600_000 ||
+          item?.id !== change.itemId || item.price.id !== change.fromPrice ||
+          current.status !== (change.trialing ? "trialing" : "active") || idOf(current.schedule) !== change.scheduleId)
+        return { error: new BillingError("Il cambio precedente è in verifica. Contatta l’assistenza") };
 
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+      const params: Stripe.SubscriptionUpdateParams = {
+        items: [{ id: change.itemId, price: change.price, quantity: 1 }],
+        metadata: {
+          changePromoId: change.id,
+          giftHomeDays: change.giftDays ? String(change.giftDays) : "",
+          giftHomePrice: change.giftDays ? change.price : "",
+        },
+        discounts: [{ coupon: change.coupon }],
+        proration_behavior: change.trialing ? "none" : "create_prorations",
+        expand: ["latest_invoice"],
+      };
+      if (!change.trialing) Object.assign(params, { billing_cycle_anchor: { type: "now" }, payment_behavior: "error_if_incomplete" });
+      try {
+        current = await stripe().subscriptions.update(change.subscriptionId, params, { idempotencyKey: `change-promo:${change.id}` });
+      } catch (error) {
+        if (error instanceof Stripe.errors.StripeCardError || error instanceof Stripe.errors.StripeInvalidRequestError) {
+          await tx.delete(stripeProcessed).where(eq(stripeProcessed.key, key));
+          return {
+            error: error instanceof Stripe.errors.StripeCardError
+              ? new BillingError("Pagamento non riuscito: controlla la carta in Gestisci pagamenti e riprova")
+              : error,
+          };
+        }
+        throw error;
+      }
+    }
+    return { synced: await syncSubscriptionLocked(tx, partnerId, change.subscriptionId, current) };
+  });
+  if (result.error) throw result.error;
+  refreshPublicPages(result.synced.slug);
+  if (result.synced.latestInvoice) await grantInvoiceGift(result.synced.latestInvoice, partnerId);
+}
 
 /** Segna un'operazione come eseguita. false se lo era già: l'effetto non va ripetuto. */
 async function firstTime(tx: Tx, key: string): Promise<boolean> {
@@ -395,125 +475,208 @@ function refreshPublicPages(slug: string) {
   revalidateTag("catalog", { expire: 0 });
 }
 
-/**
- * Allinea l'abbonamento allo stato attuale in Stripe. Rilegge sempre l'abbonamento invece di fidarsi
- * dell'evento: così eventi duplicati o fuori ordine portano comunque allo stato giusto.
- */
-async function syncSubscription(subscriptionId: string): Promise<{ id: string; partnerId: string } | null> {
-  const sub = await stripe().subscriptions.retrieve(subscriptionId);
-  const customerId = typeof sub.customer === "string" ? sub.customer : sub.customer.id;
-  const [partner] = await db
-    .select({ id: partners.id, slug: partners.slug })
-    .from(partners)
-    .where(sub.metadata.partnerId ? eq(partners.id, sub.metadata.partnerId) : eq(partners.stripeCustomerId, customerId));
-  if (!partner) {
-    console.error("[stripe] abbonamento senza partner:", sub.id);
+/** L'evento indica l'azienda. Lo stato Stripe si rilegge solo dopo aver acquisito il lock. */
+async function syncSubscription(subscriptionId: string, partnerId: string | undefined, customerId: string | null) {
+  if (!partnerId && customerId) {
+    const [partner] = await db.select({ id: partners.id }).from(partners).where(eq(partners.stripeCustomerId, customerId));
+    partnerId = partner?.id;
+  }
+  if (!partnerId) {
+    console.error("[stripe] abbonamento senza partner:", subscriptionId);
     return null;
   }
+  const id = partnerId;
+  const synced = await db.transaction(async (tx) => {
+    await lockBillingPartner(tx, id);
+    return syncSubscriptionLocked(tx, id, subscriptionId);
+  });
+  refreshPublicPages(synced.slug);
+  return synced;
+}
+
+async function syncSubscriptionLocked(tx: Tx, partnerId: string, subscriptionId: string, snapshot?: Stripe.Subscription) {
+  const sub = snapshot ?? await stripe().subscriptions.retrieve(subscriptionId, { expand: ["latest_invoice"] });
   const price = sub.items.data[0]?.price;
   if (!price) throw new Error(`Abbonamento Stripe ${sub.id} senza voci`);
-  // Il piano si riconosce dalla lookup_key del prezzo (geco_normal_yearly); in alternativa dall'id salvato.
+  const latestInvoice = typeof sub.latest_invoice === "string" ? await stripe().invoices.retrieve(sub.latest_invoice) : sub.latest_invoice;
+  const paid = latestInvoice?.status === "paid";
+  // In attesa di incasso solo la prima fattura dell'abbonamento (es. SEPA, che impiega giorni). A ogni rinnovo Stripe
+  // crea la fattura nuova come bozza un'ora prima dell'addebito: lì l'azienda ha già pagato e resta online.
+  const awaitingFirstPayment = !paid && latestInvoice?.billing_reason === "subscription_create";
   const byKey = planFromLookupKey(price.lookup_key);
-  const [plan] = await db
-    .select({ id: plans.id, monthly: plans.stripeMonthlyPriceId })
+  const [plan] = await tx.select({ id: plans.id, code: plans.code, monthly: plans.stripeMonthlyPriceId, yearly: plans.stripeYearlyPriceId })
     .from(plans)
     .where(byKey ? eq(plans.code, byKey.code) : or(eq(plans.stripeMonthlyPriceId, price.id), eq(plans.stripeYearlyPriceId, price.id)));
-  // Senza piano non si sa cosa include l'abbonamento: errore, Stripe ritenta dopo la correzione.
   if (!plan) throw new Error(`Prezzo Stripe ${price.id} non collegato a nessun piano`);
-  const priceId = price.id;
+  const [partner] = await tx
+    .select({ slug: partners.slug, customer: partners.stripeCustomerId })
+    .from(partners).where(eq(partners.id, partnerId));
+  if (!partner || (sub.metadata.partnerId ? sub.metadata.partnerId !== partnerId : idOf(sub.customer) !== partner.customer))
+    throw new Error(`Azienda non corrispondente all'abbonamento Stripe ${sub.id}`);
+
+  if (sub.metadata.changePromoId) {
+    const pending = await pendingPromoChange(tx, partnerId);
+    if (pending?.change.id === sub.metadata.changePromoId && pending.change.subscriptionId === sub.id) {
+      const confirmed = pending.change.trialing || paid || price.id !== pending.change.price;
+      if (confirmed) {
+        const scheduleId = pending.change.scheduleId;
+        if (scheduleId && idOf(sub.schedule) === scheduleId && price.id === pending.change.price) {
+          await stripe().subscriptionSchedules.release(scheduleId, {}, { idempotencyKey: `release-schedule:${scheduleId}` });
+        }
+        await firstTime(tx, changePromoKey(partnerId));
+        await tx.delete(stripeProcessed).where(eq(stripeProcessed.key, pending.key));
+      }
+    }
+  }
+
+  const period = byKey?.period ?? (plan.monthly === price.id ? "monthly" : "yearly");
+  if ((sub.status === "trialing" || sub.status === "active") && sub.metadata.giftHomeDays &&
+      (plan.code !== "premium" || period !== "yearly" ||
+      (sub.metadata.giftHomePrice && sub.metadata.giftHomePrice !== price.id))) {
+    await stripe().subscriptions.update(sub.id, { metadata: { giftHomeDays: "", giftHomePrice: "" } },
+      { idempotencyKey: `clear-home-gift:${sub.id}:${randomUUID()}` });
+  }
+
   const { start, end } = periodFromItems(sub.items.data);
   const values = {
     planId: plan.id,
-    period: byKey?.period ?? (plan.monthly === priceId ? ("monthly" as const) : ("yearly" as const)),
-    status: subscriptionStatusFromStripe(sub.status),
+    period,
+    // Stripe può dire «active» anche mentre la banca sta ancora elaborando l'addebito SEPA.
+    // La prova resta utilizzabile. Un piano in attesa di incasso non sostituisce il gratuito.
+    status: sub.status === "active" && awaitingFirstPayment ? "activating" as const : subscriptionStatusFromStripe(sub.status),
     currentPeriodStart: start,
     currentPeriodEnd: end,
     cancelAt: cancellationDate(sub, end),
   };
-
-  const id = await db.transaction(async (tx) => {
-    const [row] = await tx
-      .insert(subscriptions)
-      .values({ ...values, partnerId: partner.id, stripeSubscriptionId: sub.id })
-      .onConflictDoUpdate({ target: subscriptions.stripeSubscriptionId, set: values })
-      .returning({ id: subscriptions.id });
-    // Gli abbonamenti creati senza Stripe (dati di esempio, piano gratuito) lasciano il posto a quello pagato, e le
-    // richieste arrivate senza contatti col piano gratuito si sbloccano.
-    if (values.status === "active") {
-      await tx
-        .update(subscriptions)
-        .set({ status: "cancelled" })
-        .where(and(eq(subscriptions.partnerId, partner.id), isNull(subscriptions.stripeSubscriptionId)));
-      await unlockLeads(tx, partner.id);
-    }
-    const all = await tx.select({ status: subscriptions.status }).from(subscriptions).where(eq(subscriptions.partnerId, partner.id));
-    // Riga bloccata: la verifica del team (setVerificationAction) e il webhook non si sovrascrivono a vicenda.
-    const [{ verification, suspendedByTeam }] = await tx
-      .select({ verification: partners.verificationStatus, suspendedByTeam: partners.suspendedByTeam })
-      .from(partners)
-      .where(eq(partners.id, partner.id))
-      .for("update");
-    // Online solo con il piano attivo e i dati verificati dal team, mai se il team l'ha sospesa (listingStatus).
-    await tx.update(partners).set({ accountStatus: listingStatus(accountStatusFrom(all.map((s) => s.status)), verification, suspendedByTeam) }).where(eq(partners.id, partner.id));
-    return row.id;
-  });
-  refreshPublicPages(partner.slug);
-  return { id, partnerId: partner.id };
+  await tx.insert(subscriptions).values({ ...values, partnerId, stripeSubscriptionId: sub.id })
+    .onConflictDoUpdate({ target: subscriptions.stripeSubscriptionId, set: values });
+  if (sub.status === "active" && !awaitingFirstPayment) {
+    await tx.update(subscriptions).set({ status: "cancelled" })
+      .where(and(eq(subscriptions.partnerId, partnerId), isNull(subscriptions.stripeSubscriptionId)));
+    await unlockLeads(tx, partnerId);
+  }
+  const all = await tx.select({ status: subscriptions.status }).from(subscriptions).where(eq(subscriptions.partnerId, partnerId));
+  // La verifica del team e il webhook non si sovrascrivono a vicenda.
+  const [{ verification, suspendedByTeam }] = await tx.select({ verification: partners.verificationStatus, suspendedByTeam: partners.suspendedByTeam })
+    .from(partners).where(eq(partners.id, partnerId)).for("update");
+  await tx.update(partners).set({ accountStatus: listingStatus(accountStatusFrom(all.map((s) => s.status)), verification, suspendedByTeam) })
+    .where(eq(partners.id, partnerId));
+  return { slug: partner.slug, partnerId, subscriptionId: sub.id, cancelAt: values.cancelAt, latestInvoice };
 }
 
-const idOf = (v: string | { id: string } | null | undefined) => (typeof v === "string" ? v : (v?.id ?? null));
+const packagePrefix = (paymentId: string) => `package:${paymentId}:`;
+const packageRevokedKey = (paymentId: string) => `package-revoked:${paymentId}`;
 
 /** Checkout concluso: abbonamento allineato o pacchetto pagato applicato (una volta sola). */
 async function applyCheckoutSession(session: Stripe.Checkout.Session): Promise<void> {
   const subscriptionId = idOf(session.subscription);
-  if (subscriptionId) await syncSubscription(subscriptionId);
+  if (subscriptionId) {
+    await syncSubscription(subscriptionId, session.metadata?.partnerId, idOf(session.customer));
+    return;
+  }
   const boost = searchBoostFromCheckout(session);
-  if (boost) {
-    await db.transaction(async (tx) => {
-      if (!(await firstTime(tx, `checkout:${session.id}`))) return;
-      await grantSearchBoost(tx, boost.partnerId, boost.hours);
-    });
-    revalidateTag("boosts", { expire: 0 });
-    return;
-  }
   const extension = areaExtensionFromCheckout(session);
-  if (extension) {
-    await db.transaction(async (tx) => {
-      if (!(await firstTime(tx, `checkout:${session.id}`))) return;
-      await grantAreaExtensions(tx, extension.partnerId, extension.provinceIds, AREA_EXTENSION_OFFER.days);
-    });
-    // I risultati della ricerca sono in cache: l'azienda compare subito nelle nuove province.
-    revalidateTag("boosts", { expire: 0 });
-    return;
-  }
   const sponsor = homeSponsorFromCheckout(session);
-  if (sponsor) {
-    await db.transaction(async (tx) => {
-      if (!(await firstTime(tx, `checkout:${session.id}`))) return;
-      await grantHomeSponsor(tx, sponsor.partnerId, sponsor.days);
-    });
-    // La fascia loghi della Home è in cache: il logo compare subito.
-    revalidateTag("boosts", { expire: 0 });
-    return;
-  }
-  // Le sessioni senza effetto da applicare (abbonamento già allineato sopra) finiscono qui.
+  const partnerId = (boost ?? extension ?? sponsor)?.partnerId;
+  if (!partnerId) return;
+  const paymentId = idOf(session.payment_intent);
+  await db.transaction(async (tx) => {
+    await lockBillingPartner(tx, partnerId);
+    if (!(await firstTime(tx, `checkout:${session.id}`))) return;
+    if (paymentId) {
+      const [revoked] = await tx.select({ key: stripeProcessed.key }).from(stripeProcessed)
+        .where(eq(stripeProcessed.key, packageRevokedKey(paymentId)));
+      if (revoked) return;
+    }
+
+    const prefix = paymentId ? packagePrefix(paymentId) : null;
+    if (extension) {
+      const ids: string[] = [];
+      await grantAreaExtensions(tx, partnerId, extension.provinceIds, AREA_EXTENSION_OFFER.days, new Date(), ids);
+      if (prefix && ids.length) await tx.insert(stripeProcessed).values(ids.map((id) => ({ key: `${prefix}extension:${id}` })));
+    } else {
+      const granted = boost
+        ? await grantSearchBoost(tx, partnerId, boost.hours)
+        : await grantHomeSponsor(tx, partnerId, sponsor!.days);
+      if (prefix) await tx.insert(stripeProcessed).values({ key: `${prefix}boost:${granted.id}` });
+    }
+  });
+  revalidateTag("boosts", { expire: 0 });
 }
 
-/** Annuale Premium in promo: logo in Home in regalo col primo incasso (anche da cambio piano), una volta sola per abbonamento. */
-async function grantInvoiceGift(invoice: Stripe.Invoice): Promise<void> {
-  const subscriptionId = idOf(invoice.parent?.subscription_details?.subscription);
-  const giftDays = Number(invoice.parent?.subscription_details?.metadata?.giftHomeDays ?? 0);
-  // La fattura a 0 € della prova gratuita non conta: il regalo arriva col primo pagamento vero.
-  const paidPeriod = ["subscription_create", "subscription_cycle", "subscription_update"].includes(invoice.billing_reason ?? "");
-  if (invoice.status !== "paid" || !subscriptionId || !paidPeriod || invoice.amount_paid <= 0 || giftDays <= 0) return;
-  const synced = await syncSubscription(subscriptionId);
-  if (!synced) return;
+/** Un rimborso (anche parziale) o una contestazione revoca solo le righe comprate con quel pagamento. */
+async function revokePackage(paymentId: string | null): Promise<void> {
+  if (!paymentId) return;
+  const { metadata } = await stripe().paymentIntents.retrieve(paymentId);
+  const { partnerId, kind } = metadata;
+  if (!partnerId || (kind !== "home_sponsor" && kind !== "search_boost" && kind !== "area_extension")) return;
   await db.transaction(async (tx) => {
-    if (!(await firstTime(tx, `invoice:${invoice.id}`))) return;
-    if (await firstTime(tx, `gift:${subscriptionId}`)) await grantHomeSponsor(tx, synced.partnerId, giftDays, new Date());
+    await lockBillingPartner(tx, partnerId);
+    // Vale anche se lo storno arriva prima del webhook del Checkout o del ritorno dell'azienda.
+    if (!(await firstTime(tx, packageRevokedKey(paymentId)))) return;
+    const prefix = `${packagePrefix(paymentId)}${kind === "area_extension" ? "extension" : "boost"}:`;
+    const links = await tx.select({ key: stripeProcessed.key }).from(stripeProcessed)
+      .where(like(stripeProcessed.key, `${prefix}%`));
+    const ids = links.filter(({ key }) => key.startsWith(prefix)).map(({ key }) => key.slice(prefix.length));
+    if (!ids.length) return;
+    const table = kind === "area_extension" ? areaExtensions : boosts;
+    const now = new Date();
+    // Conserva lo storico e azzera anche le attivazioni future di questo acquisto.
+    await tx.update(table)
+      .set({ startsAt: sql`least(${table.startsAt}, ${now.toISOString()}::timestamptz)`, endsAt: now })
+      .where(and(eq(table.partnerId, partnerId), inArray(table.id, ids), gt(table.endsAt, now)));
   });
-  // La fascia loghi della Home è in cache: il logo in regalo compare subito.
   revalidateTag("boosts", { expire: 0 });
+}
+
+/** Logo in Home in regalo solo su un incasso Stripe del Premium annuale con il suo sconto, una volta per abbonamento. */
+async function grantInvoiceGift(invoice: Stripe.Invoice, partnerId: string): Promise<void> {
+  const details = invoice.parent?.subscription_details;
+  const subscriptionId = idOf(details?.subscription);
+  const metadata = details?.metadata;
+  const paidPeriod = ["subscription_create", "subscription_cycle", "subscription_update"].includes(invoice.billing_reason ?? "");
+  if (!subscriptionId || invoice.status !== "paid" || !paidPeriod || invoice.amount_paid <= 0 || metadata?.giftHomeDays !== "30") return;
+
+  let eligible = false;
+  for await (const line of stripe().invoices.listLineItems(invoice.id, { expand: ["data.discount_amounts.discount"] })) {
+    const item = line.parent?.subscription_item_details;
+    const priceId = idOf(line.pricing?.price_details?.price);
+    if (!item || item.proration || !priceId || line.amount <= 0) continue;
+    const discounts = line.discount_amounts ?? [];
+    const promo = discounts.some(({ amount, discount }) =>
+      amount > 0 && typeof discount !== "string" && idOf(discount.source.coupon)?.startsWith("geco-promo-premium-yearly-"));
+    if (!promo || line.amount <= discounts.reduce((sum, discount) => sum + discount.amount, 0)) continue;
+    // Le promo già in corso prima di giftHomePrice si riconoscono dalla lookup_key o dal prezzo salvato del piano.
+    if (metadata.giftHomePrice) {
+      eligible = priceId === metadata.giftHomePrice;
+    } else {
+      const [premium] = await db.select({ price: plans.stripeYearlyPriceId }).from(plans).where(eq(plans.code, "premium"));
+      eligible = priceId === premium?.price || (await stripe().prices.retrieve(priceId)).lookup_key === planLookupKey("premium", "yearly");
+    }
+    if (eligible) break;
+  }
+  if (!eligible) return;
+  let collected = false;
+  for await (const payment of stripe().invoicePayments.list({ invoice: invoice.id, status: "paid" })) {
+    if ((payment.amount_paid ?? 0) > 0 && (payment.payment.type === "payment_intent" || payment.payment.type === "charge")) {
+      collected = true;
+      break;
+    }
+  }
+  if (!collected) return;
+  await db.transaction(async (tx) => {
+    await lockBillingPartner(tx, partnerId);
+    if (await firstTime(tx, `gift:${subscriptionId}`)) await grantHomeSponsor(tx, partnerId, 30);
+  });
+  revalidateTag("boosts", { expire: 0 });
+}
+
+async function applyPaidInvoice(invoice: Stripe.Invoice): Promise<void> {
+  const details = invoice.parent?.subscription_details;
+  const subscriptionId = idOf(details?.subscription);
+  if (!subscriptionId) return;
+  const synced = await syncSubscription(subscriptionId, details?.metadata?.partnerId, idOf(invoice.customer));
+  if (synced) await grantInvoiceGift(invoice, synced.partnerId);
 }
 
 /**
@@ -533,7 +696,7 @@ export async function confirmCheckoutReturn(
   if (!confirmed) return { kind, confirmed };
   await applyCheckoutSession(session);
   const invoiceId = idOf(session.invoice);
-  if (invoiceId) await grantInvoiceGift(await stripe().invoices.retrieve(invoiceId));
+  if (kind === "subscription" && invoiceId) await grantInvoiceGift(await stripe().invoices.retrieve(invoiceId), partnerId);
   return { kind, confirmed };
 }
 
@@ -549,12 +712,27 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<void> {
     case "customer.subscription.updated":
     case "customer.subscription.deleted":
     case "customer.subscription.paused":
-    case "customer.subscription.resumed":
-      await syncSubscription(event.data.object.id);
+    case "customer.subscription.resumed": {
+      const sub = event.data.object;
+      await syncSubscription(sub.id, sub.metadata.partnerId, idOf(sub.customer));
       return;
+    }
 
     case "invoice.paid":
-      await grantInvoiceGift(event.data.object);
+      await applyPaidInvoice(event.data.object);
+      return;
+
+    case "charge.dispute.created": {
+      const dispute = event.data.object;
+      const charge = dispute.charge;
+      const paymentId = idOf(dispute.payment_intent) ??
+        idOf((typeof charge === "string" ? await stripe().charges.retrieve(charge) : charge).payment_intent);
+      await revokePackage(paymentId);
+      return;
+    }
+
+    case "charge.refunded":
+      await revokePackage(idOf(event.data.object.payment_intent));
       return;
 
     // Solo avvisi: la sospensione arriva con customer.subscription.updated (stato past_due/unpaid).
