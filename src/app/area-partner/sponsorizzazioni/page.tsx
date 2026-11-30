@@ -47,7 +47,7 @@ export default function SponsorshipsPage({ searchParams }: PageProps<"/area-part
 }
 
 async function Sponsorships({ payment }: { payment: "received" | "started" | null }) {
-  const { partner, memberRole } = await requirePartner();
+  const { partner, memberRole } = await requirePartner({ allowView: true });
   await connection();
   const now = new Date();
   const [sub, homeEnd, searchEnd, extensions, provinces, homeTown] = await Promise.all([

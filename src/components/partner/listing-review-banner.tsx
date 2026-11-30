@@ -10,7 +10,7 @@ import { partners, subscriptions } from "@/lib/db/schema";
  * (listingStatus, 20/11/2026). Va dentro <Suspense>: legge la sessione.
  */
 export async function ListingReviewBanner() {
-  const { partner } = await requirePartner({ allowSuspended: true });
+  const { partner } = await requirePartner({ allowSuspended: true, allowView: true });
   if (partner.accountStatus !== "activating") return null;
   const [row] = await asPartner(partner.id, (tx) =>
     tx

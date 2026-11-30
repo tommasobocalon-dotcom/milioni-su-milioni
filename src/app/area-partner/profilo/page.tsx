@@ -32,7 +32,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 async function Profile() {
-  const { user, partner, memberRole } = await requirePartner();
+  const { user, partner, memberRole } = await requirePartner({ allowView: true });
   const [p, [u]] = await Promise.all([
     getPartnerProfile(partner.slug),
     db.select({ avatarUrl: users.avatarUrl }).from(users).where(eq(users.id, user.id)),

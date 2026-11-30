@@ -20,7 +20,7 @@ export default function WorksPage() {
 }
 
 async function Works() {
-  const { partner } = await requirePartner();
+  const { partner } = await requirePartner({ allowView: true });
   const [p, sub] = await Promise.all([getPartnerProfile(partner.slug), getSubscription(partner.id)]);
   if (!p) return null;
   const isAgency = partner.type === "agency";

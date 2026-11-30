@@ -20,7 +20,7 @@ export default function PriceListPage() {
 }
 
 async function PriceList() {
-  const { partner } = await requirePartner();
+  const { partner } = await requirePartner({ allowView: true });
   const [rows, services, sub, profile] = await Promise.all([
     getPriceList(partner.id),
     getListableServices(partner.id),

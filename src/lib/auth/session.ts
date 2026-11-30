@@ -7,6 +7,7 @@ import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { db } from "@/lib/db/client";
 import { partnerMembers, partners, sessions, users } from "@/lib/db/schema";
+import { findPartnerView, PARTNER_VIEW_COOKIE, type PartnerView } from "@/lib/auth/partner-view";
 import { isAdmin } from "@/lib/domain/admin";
 import { safeNextPath } from "@/lib/domain/format";
 import { parseEmailList } from "@/lib/domain/support";
@@ -152,7 +153,40 @@ export type PartnerSession = {
   user: SessionUser;
   partner: { id: string; slug: string; displayName: string; logoUrl: string | null; type: "agency" | "technician" | "artisan" | "b2b"; accountStatus: string };
   memberRole: "owner" | "member";
+  /** Solo quando il team guarda l'Area Partner dal gestionale ("Vedi come l'azienda"), in sola lettura. */
+  view?: { adminId: string; expiresAt: Date };
 };
+
+/** La vista del team aperta in questo browser, se c'è e non è scaduta. Una sola lettura per richiesta. */
+export const currentPartnerView = cache(async () => {
+  await connection();
+  const token = (await cookies()).get(PARTNER_VIEW_COOKIE)?.value;
+  return token ? findPartnerView(token) : null;
+});
+
+/** L'azienda come la vede il suo titolare (o, senza titolare, un collaboratore). */
+async function partnerViewSession(view: PartnerView): Promise<PartnerSession | null> {
+  const [m] = await db
+    .select({
+      user: { id: users.id, name: users.name, email: users.email, role: users.role },
+      partner: {
+        id: partners.id,
+        slug: partners.slug,
+        displayName: partners.displayName,
+        logoUrl: partners.logoUrl,
+        type: partners.type,
+        accountStatus: partners.accountStatus,
+      },
+    })
+    .from(partners)
+    .innerJoin(partnerMembers, eq(partnerMembers.partnerId, partners.id))
+    .innerJoin(users, eq(users.id, partnerMembers.userId))
+    .where(eq(partners.id, view.partnerId))
+    // Nell'enum "owner" viene prima di "member".
+    .orderBy(partnerMembers.role, partnerMembers.userId)
+    .limit(1);
+  return m ? { ...m, memberRole: "owner", view: { adminId: view.adminId, expiresAt: view.expiresAt } } : null;
+}
 
 /**
  * Utente autenticato membro di un partner. Ogni pagina e azione dell'Area Partner passa da qui:
@@ -161,8 +195,23 @@ export type PartnerSession = {
  * Account sospeso (pagamento fallito): l'Area Partner si riduce al solo pagamento, così il partner
  * torna attivo pagando. Le pagine e azioni che devono restare raggiungibili (abbonamento, portale
  * Stripe) chiamano `requirePartner({ allowSuspended: true })`.
+ *
+ * Vista del team ("Vedi come l'azienda", cookie geco_vista): vale prima della sessione aziende e solo per chi passa
+ * `allowView`, cioè pagine e componenti che leggono. Azioni e route che scrivono non lo passano e vengono rifiutate:
+ * se scivolassero sulla sessione aziende di chi guarda, modificherebbero un'altra azienda da quella mostrata.
  */
-export async function requirePartner(opts: { allowSuspended?: boolean } = {}): Promise<PartnerSession> {
+export async function requirePartner(opts: { allowSuspended?: boolean; allowView?: boolean } = {}): Promise<PartnerSession> {
+  await connection();
+  if ((await cookies()).has(PARTNER_VIEW_COOKIE)) {
+    const view = await currentPartnerView();
+    const viewSession = view ? await partnerViewSession(view) : null;
+    // Vista scaduta o di un'azienda senza account: si chiude e si torna al gestionale. Mai scivolare in silenzio sulla
+    // sessione aziende di chi guarda, che mostrerebbe (e lascerebbe modificare) la sua azienda al posto di quella.
+    if (!viewSession) redirect("/area-partner/vista?fine=1");
+    if (!opts.allowView) throw new Error("Vista del team in sola lettura: nessuna modifica è consentita.");
+    if (viewSession.partner.accountStatus === "suspended" && !opts.allowSuspended) redirect("/area-partner/abbonamento");
+    return viewSession;
+  }
   const user = await getSessionUser("business");
   if (!user) redirect("/accedi/azienda");
   // Un account può avere più aziende: vale quella scelta (cookie), altrimenti sempre la stessa, la prima registrata.

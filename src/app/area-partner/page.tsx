@@ -54,7 +54,7 @@ function nextStep(newLeads: number, completeness: number, lockedLeads: number) {
 }
 
 async function Dashboard() {
-  const { user, partner } = await requirePartner();
+  const { user, partner } = await requirePartner({ allowView: true });
   await connection();
   const now = new Date();
   const [o, homeEnd] = await Promise.all([getOverview(partner.id), getBoostEnd(partner.id, "home", now)]);

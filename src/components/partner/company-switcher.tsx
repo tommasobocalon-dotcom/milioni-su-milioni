@@ -3,7 +3,8 @@ import { partnersOfUser, requirePartner } from "@/lib/auth/session";
 
 /** Scelta dell'azienda, solo per gli account che ne hanno più di una. */
 export async function CompanySwitcher() {
-  const { user, partner } = await requirePartner({ allowSuspended: true });
+  const { user, partner, view } = await requirePartner({ allowSuspended: true, allowView: true });
+  if (view) return null;
   const all = await partnersOfUser(user.id);
   if (all.length < 2) return null;
   return (

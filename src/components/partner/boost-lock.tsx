@@ -6,7 +6,7 @@ import { canBoost } from "@/lib/domain/ranking";
 /** Lucchetto accanto a "Boost e sponsorizzazioni" quando il piano non li consente (Base o nessun piano attivo). */
 export async function BoostLock() {
   // Nel layout su ogni pagina (anche abbonamento): da sospeso non deve rimbalzare via, come la campanella.
-  const { partner } = await requirePartner({ allowSuspended: true });
+  const { partner } = await requirePartner({ allowSuspended: true, allowView: true });
   const sub = await getSubscription(partner.id);
   if (sub && canBoost(sub.planWeight)) return null;
   return (

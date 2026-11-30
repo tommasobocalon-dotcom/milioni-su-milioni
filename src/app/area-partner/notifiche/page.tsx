@@ -21,7 +21,7 @@ export default function InboxPage() {
 }
 
 async function Inbox() {
-  const { partner } = await requirePartner();
+  const { partner } = await requirePartner({ allowView: true });
   await connection();
   const now = new Date();
   const [unread, [contact]] = await Promise.all([

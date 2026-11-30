@@ -32,7 +32,7 @@ export default function StatsPage({ searchParams }: PageProps<"/area-partner/sta
 }
 
 async function Stats({ days }: { days: StatsPeriod }) {
-  const { partner } = await requirePartner();
+  const { partner } = await requirePartner({ allowView: true });
   await connection();
   const now = new Date();
   // Le statistiche sono incluse nei piani Normal e Premium, non nel Base (documento del 4/11/2026).

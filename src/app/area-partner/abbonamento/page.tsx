@@ -96,7 +96,7 @@ async function Subscription({
   cancellation: "done" | "undone" | null;
 }) {
   // Pagina raggiungibile anche con account sospeso: è qui che il partner paga per riattivarsi.
-  const { partner, memberRole } = await requirePartner({ allowSuspended: true });
+  const { partner, memberRole } = await requirePartner({ allowSuspended: true, allowView: true });
   const [sub, hadStripe, fromFree] = await Promise.all([getSubscription(partner.id), hadStripeSubscription(partner.id), hadFreePlan(partner.id)]);
   await connection();
   const now = new Date();

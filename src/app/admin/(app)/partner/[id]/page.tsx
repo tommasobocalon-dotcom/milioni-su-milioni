@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Eye } from "lucide-react";
 import { connection } from "next/server";
 import { z } from "zod";
 import { setAccountStatusAction, setVerificationAction } from "@/app/admin/actions";
@@ -60,6 +60,14 @@ async function PartnerDetail({ id }: { id: string }) {
             <Link href={p.publicPath} target="_blank" className="inline-flex items-center gap-1 text-body-s font-semibold text-primary hover:underline">
               Scheda pubblica <ExternalLink className="size-4" aria-hidden />
             </Link>
+          )}
+          {/* La vista mostra l'Area Partner come la vede il titolare: senza un account collegato non c'è niente da vedere. */}
+          {p.members.length > 0 && (
+            <form action={`/admin/partner/${p.id}/vista`} method="post">
+              <button type="submit" className="inline-flex items-center gap-1 text-body-s font-semibold text-primary hover:underline">
+                Vedi come l&apos;azienda <Eye className="size-4" aria-hidden />
+              </button>
+            </form>
           )}
         </div>
       </AdminPageHeader>

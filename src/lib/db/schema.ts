@@ -75,6 +75,28 @@ export const oauthAccounts = pgTable(
 );
 
 /** Sessioni lato server: nel cookie c'è il token, qui solo il suo hash SHA-256. */
+/**
+ * "Vedi come l'azienda" (PRD §10): il team apre l'Area Partner di un'azienda in sola lettura. `id` è l'hash del
+ * codice: prima quello usa e getta del link dal gestionale, poi, aperta la vista, quello del cookie sul sito.
+ */
+export const partnerViews = pgTable(
+  "partner_views",
+  {
+    id: text("id").primaryKey(),
+    partnerId: uuid("partner_id")
+      .notNull()
+      .references(() => partners.id, { onDelete: "cascade" }),
+    adminId: uuid("admin_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    /** Quando il link è stato usato: da lì vale solo il cookie. */
+    openedAt: timestamp("opened_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("partner_views_partner_idx").on(t.partnerId)],
+);
+
 export const sessions = pgTable(
   "sessions",
   {

@@ -89,6 +89,7 @@ const ACTION_LABEL: Record<string, string> = {
   "partner.signup": "Registrazione azienda",
   "partner.profile_updated": "Scheda modificata",
   "partner.verification": "Verifica cambiata",
+  "partner.view": "Area Partner vista dal team (sola lettura)",
   "partner.suspend": "Partner sospeso",
   "partner.reactivate": "Partner riattivato",
   "partner.google_linked": "Scheda Google collegata (sistema dismesso)",

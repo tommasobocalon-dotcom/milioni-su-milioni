@@ -21,7 +21,7 @@ export default function LeadsPage({ searchParams }: PageProps<"/area-partner/lea
 }
 
 async function Leads({ status }: { status?: string }) {
-  const { partner } = await requirePartner();
+  const { partner } = await requirePartner({ allowView: true });
   await connection();
   const now = new Date();
   const [o, counts, rows] = await Promise.all([getOverview(partner.id), countLeadsByStatus(partner.id), listLeads(partner.id, status)]);

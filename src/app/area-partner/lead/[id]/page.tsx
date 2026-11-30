@@ -34,7 +34,7 @@ export default function LeadPage({ params }: PageProps<"/area-partner/lead/[id]"
 
 async function Lead({ id }: { id: string }) {
   if (!z.uuid().safeParse(id).success) notFound();
-  const { partner } = await requirePartner();
+  const { partner } = await requirePartner({ allowView: true });
   await connection();
   const now = new Date();
   const lead = await getLeadDetail(partner.id, id);

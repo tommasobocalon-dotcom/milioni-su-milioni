@@ -20,7 +20,7 @@ export default function EditProfilePage() {
 }
 
 async function Profile() {
-  const { user, partner, memberRole } = await requirePartner();
+  const { user, partner, memberRole } = await requirePartner({ allowView: true });
   const [[p], [u]] = await Promise.all([
     asPartner(partner.id, (tx) =>
       tx
