@@ -100,6 +100,8 @@ async function main() {
     "invoice.paid",
     "invoice.payment_failed",
     "checkout.session.async_payment_failed",
+    "charge.dispute.created",
+    "charge.refunded",
   ];
   const existing = (await stripe.webhookEndpoints.list({ limit: 100 })).data.find((w) => w.url === webhookUrl);
   if (existing) {
