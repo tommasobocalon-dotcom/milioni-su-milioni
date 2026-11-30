@@ -23,6 +23,7 @@ const SECTIONS = [
       { href: "/admin/partner", label: "Elenco" },
       { href: "/admin/abbonamenti", label: "Abbonamenti" },
       { href: "/admin/sponsorizzazioni", label: "Sponsorizzazioni" },
+      { href: "/admin/fatture", label: "Fatture" },
     ],
   },
   { href: "/admin/richieste", label: "Richieste clienti", icon: Inbox, tabs: [] },

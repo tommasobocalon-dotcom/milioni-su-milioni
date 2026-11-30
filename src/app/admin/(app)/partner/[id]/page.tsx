@@ -11,7 +11,10 @@ import { Button } from "@/components/ui/button";
 import { requireAdmin } from "@/lib/auth/session";
 import { getPartnerAdmin } from "@/lib/data/admin";
 import { sponsorshipState } from "@/lib/domain/admin";
-import { LeadList, SponsorshipList, stripeDashboardUrl } from "@/components/admin/lists";
+import { InvoiceList, LeadList, SponsorshipList, stripeDashboardUrl } from "@/components/admin/lists";
+import { listInvoices } from "@/lib/billing/invoices";
+import { stripeConfigured } from "@/lib/billing/stripe";
+import { logError } from "@/lib/domain/log";
 
 export const metadata = { title: "Partner" };
 
@@ -149,6 +152,19 @@ async function PartnerDetail({ id }: { id: string }) {
             {p.recentLeads.length === 0 ? <Empty>Nessuna richiesta ricevuta.</Empty> : <LeadList leads={p.recentLeads} now={now} showPartner={false} />}
           </Panel>
 
+          <Panel
+            title="Fatture"
+            action={
+              <Link href={`/admin/fatture?azienda=${p.id}`} className="text-body-s font-semibold text-primary hover:underline">
+                Tutte
+              </Link>
+            }
+          >
+            <Suspense fallback={<Empty>Carico le fatture da Stripe…</Empty>}>
+              <PartnerInvoices partnerId={p.id} />
+            </Suspense>
+          </Panel>
+
           <Panel title="Sponsorizzazioni">
             {p.sponsorships.length === 0 ? <Empty>Non ha mai comprato sponsorizzazioni.</Empty> : <SponsorshipList rows={p.sponsorships} now={now} showPartner={false} />}
           </Panel>
@@ -238,4 +254,15 @@ async function PartnerDetail({ id }: { id: string }) {
       </div>
     </div>
   );
+}
+
+/** Ultime fatture dell'azienda, lette da Stripe al momento. */
+async function PartnerInvoices({ partnerId }: { partnerId: string }) {
+  if (!stripeConfigured()) return <Empty>Stripe non è collegato su questo sito.</Empty>;
+  const result = await listInvoices({ partnerId, limit: 5 }).catch((e) => {
+    logError("[fatture] lettura da Stripe non riuscita", e);
+    return null;
+  });
+  if (!result) return <Empty>Stripe non risponde in questo momento: riprova tra poco.</Empty>;
+  return result.rows.length === 0 ? <Empty>Nessuna fattura: non ha ancora pagato con Stripe.</Empty> : <InvoiceList rows={result.rows} showPartner={false} />;
 }

@@ -1,0 +1,47 @@
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("server-only", () => ({}));
+const { toInvoiceRow } = await import("./invoices");
+
+/** Riga di una fattura Stripe per il gestionale: importi in centesimi, IVA sommata, descrizione dalle voci. */
+describe("toInvoiceRow", () => {
+  const invoice = {
+    id: "in_1",
+    number: "KCDOLYA0-0004",
+    created: Date.UTC(2026, 10, 23, 10) / 1000,
+    status: "paid",
+    customer: "cus_1",
+    customer_name: "auris farm",
+    customer_email: "auri@example.com",
+    subtotal: 8900,
+    subtotal_excluding_tax: 8900,
+    total: 4758,
+    total_taxes: [{ amount: 858 }],
+    invoice_pdf: "https://pay.stripe.com/invoice/pdf",
+    hosted_invoice_url: "https://invoice.stripe.com/i/1",
+    lines: { data: [{ description: "1 × Piano Normal (a €89.00/mese)" }, { description: null }] },
+  };
+
+  it("legge importi, IVA, stato, descrizione e PDF", () => {
+    expect(toInvoiceRow(invoice as never)).toEqual({
+      id: "in_1",
+      number: "KCDOLYA0-0004",
+      createdAt: new Date(Date.UTC(2026, 10, 23, 10)),
+      status: "paid",
+      customerId: "cus_1",
+      customerName: "auris farm",
+      customerEmail: "auri@example.com",
+      subtotalCents: 8900,
+      taxCents: 858,
+      totalCents: 4758,
+      description: "1 × Piano Normal (a €89.00/mese)",
+      pdfUrl: "https://pay.stripe.com/invoice/pdf",
+      pageUrl: "https://invoice.stripe.com/i/1",
+    });
+  });
+
+  it("fattura senza IVA, cliente espanso e bozza senza numero", () => {
+    const row = toInvoiceRow({ ...invoice, number: null, status: "draft", customer: { id: "cus_2" }, total_taxes: null, invoice_pdf: null } as never);
+    expect(row).toMatchObject({ number: null, status: "draft", customerId: "cus_2", taxCents: 0, pdfUrl: null });
+  });
+});
