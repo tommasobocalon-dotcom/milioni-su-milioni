@@ -18,13 +18,17 @@ export async function recordProfileEvents(partnerIds: string[], type: ProfileEve
  * ogni giorno) non l'ha già fatta per questa azienda, così ricaricare la pagina non gonfia le statistiche.
  */
 export async function recordBrowserEvent(partnerId: string, type: BrowserEventType, visitor: string) {
-  await db.execute(sql`
-    insert into ${profileEvents} (partner_id, type, visitor)
-    select ${partnerId}, ${type}, ${visitor}
-    where not exists (
-      select 1 from ${profileEvents}
-      where partner_id = ${partnerId} and type = ${type} and visitor = ${visitor}
-    )`);
+  // In fila per visitatore: due richieste nello stesso istante non passano entrambe il "not exists".
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`evento:${partnerId}:${type}:${visitor}`}))`);
+    await tx.execute(sql`
+      insert into ${profileEvents} (partner_id, type, visitor)
+      select ${partnerId}, ${type}, ${visitor}
+      where not exists (
+        select 1 from ${profileEvents}
+        where partner_id = ${partnerId} and type = ${type} and visitor = ${visitor}
+      )`);
+  });
 }
 
 const romeDaySql = (col: typeof profileEvents.createdAt | typeof leads.createdAt) =>

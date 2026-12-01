@@ -17,7 +17,7 @@ const PROVIDER = { google: "Google", apple: "Apple" } as const;
 
 /** Messaggi per il ritorno da Google/Apple (?errore=<provider>-<motivo>). */
 function oauthMessage(code: string | undefined): string | null {
-  const match = code?.match(/^(google|apple)-(config|denied|state|token|email)$/);
+  const match = code?.match(/^(google|apple)-(config|denied|state|token|email|link)$/);
   if (!match) return null;
   const name = PROVIDER[match[1] as keyof typeof PROVIDER];
   switch (match[2]) {
@@ -27,6 +27,8 @@ function oauthMessage(code: string | undefined): string | null {
       return `Accesso con ${name} annullato.`;
     case "email":
       return `${name} non ci ha dato un'email verificata: usa email e password.`;
+    case "link":
+      return `Con questa email c'è già un account: entra con email e password.`;
     default:
       return `Non siamo riusciti a completare l'accesso con ${name}. Riprova.`;
   }

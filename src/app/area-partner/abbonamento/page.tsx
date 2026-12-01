@@ -415,7 +415,7 @@ async function Subscription({
       <p className="text-body-s text-ink-2">
         Se un pagamento non va a buon fine la scheda viene sospesa subito e torna visibile da sola al pagamento riuscito.
       </p>
-      {canCancel && <CancelSubscription until={dateFmt.format(sub.currentPeriodEnd)} owner={owner} />}
+      {canCancel && <CancelSubscription until={dateFmt.format(sub.currentPeriodEnd)} owner={owner} partnerId={partner.id} />}
     </div>
   );
 }

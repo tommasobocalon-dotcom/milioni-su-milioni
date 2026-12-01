@@ -1,0 +1,20 @@
+import { describe, expect, it } from "vitest";
+import { isSameOrigin } from "./same-origin";
+
+/** Route POST che usano i cookie (vista del team): solo da pagine dello stesso indirizzo. */
+describe("isSameOrigin", () => {
+  it("accetta la stessa origine, anche con la porta", () => {
+    expect(isSameOrigin("https://admin.gecoitalia.it", "admin.gecoitalia.it")).toBe(true);
+    expect(isSameOrigin("http://localhost:3000", "localhost:3000")).toBe(true);
+  });
+
+  it("rifiuta un altro sottodominio o un altro sito", () => {
+    expect(isSameOrigin("https://gecoitalia.it", "admin.gecoitalia.it")).toBe(false);
+    expect(isSameOrigin("https://evil.example", "admin.gecoitalia.it")).toBe(false);
+    expect(isSameOrigin("null", "admin.gecoitalia.it")).toBe(false);
+  });
+
+  it("senza Origin lascia passare: i browser la mandano sempre nei POST, chi non la manda non ha i cookie della vittima", () => {
+    expect(isSameOrigin(null, "admin.gecoitalia.it")).toBe(true);
+  });
+});

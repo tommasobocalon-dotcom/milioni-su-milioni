@@ -82,7 +82,11 @@ export async function addTicketNoteAction(ticketId: string, _prev: FormState, fo
   if (!body.success) return { error: body.error.issues[0].message };
   const number = await ticketNumber(ticketId);
   if (!number) return { error: "Ticket non trovato" };
-  await db.insert(supportMessages).values({ ticketId, kind: "note", authorName: admin.name, authorUserId: admin.id, body: body.data });
+  await db.transaction(async (tx) => {
+    await tx.insert(supportMessages).values({ ticketId, kind: "note", authorName: admin.name, authorUserId: admin.id, body: body.data });
+    // Nel registro solo che c'è una nota, non il testo.
+    await tx.insert(auditLogs).values({ actor: admin.email, action: "support.note", entity: "support_ticket", entityId: ticketId });
+  });
   refreshTicket(number);
   return { ok: "Nota salvata" };
 }
@@ -107,8 +111,10 @@ export async function toggleTicketAssigneeAction(ticketId: string) {
     .update(supportTickets)
     .set({ assigneeId: sql`case when ${supportTickets.assigneeId} = ${admin.id} then null else ${admin.id}::uuid end` })
     .where(eq(supportTickets.id, ticketId))
-    .returning({ number: supportTickets.number });
-  if (t) refreshTicket(t.number);
+    .returning({ number: supportTickets.number, assigneeId: supportTickets.assigneeId });
+  if (!t) return;
+  await db.insert(auditLogs).values({ actor: admin.email, action: t.assigneeId ? "support.assign" : "support.unassign", entity: "support_ticket", entityId: ticketId });
+  refreshTicket(t.number);
 }
 
 // ---------------------------------------------------------------------------

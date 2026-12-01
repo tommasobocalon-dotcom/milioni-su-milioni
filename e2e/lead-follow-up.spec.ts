@@ -27,7 +27,7 @@ async function leadDeliveredDaysAgo(days: number) {
            'municipality_id', (select id from municipalities where name = 'Padova'),
            'request_type', 'Rifacimento bagno completo',
            'charge', 'quota', 'report_status', null, 'verified_at', ${at}::text, 'delivered_at', ${at}::text,
-           'follow_up_sent_at', null, 'client_contacted', null, 'client_answered_at', null))
+           'follow_up_sent_at', null, 'follow_up_token', null, 'client_contacted', null, 'client_answered_at', null))
     returning id`;
   created.push(id);
   return id;
@@ -45,7 +45,11 @@ test("il cron manda l'email una volta sola e il cliente non richiamato vede altr
   const [again] = await sql<{ follow_up_sent_at: Date }[]>`select follow_up_sent_at from leads where id = ${id}`;
   expect(again.follow_up_sent_at).toEqual(follow_up_sent_at);
 
+  // Il link dell'email porta il codice segreto: l'id della richiesta (che l'azienda conosce) non apre la pagina.
+  const [{ follow_up_token: token }] = await sql<{ follow_up_token: string }[]>`select follow_up_token from leads where id = ${id}`;
   await page.goto(`/richiesta/com-e-andata/${id}`);
+  await expect(page.getByRole("heading", { level: 1, name: "Questa pagina non c'è" })).toBeVisible();
+  await page.goto(`/richiesta/com-e-andata/${token}`);
   await expect(page.getByRole("heading", { level: 1, name: "Com'è andata con Rossi Impianti?" })).toBeVisible();
   await page.getByRole("button", { name: "No, nessuno mi ha chiamato" }).click();
 
@@ -59,7 +63,9 @@ test("il cron manda l'email una volta sola e il cliente non richiamato vede altr
 
 test("il cliente richiamato vede il grazie e la risposta resta salvata", async ({ page }) => {
   const id = await leadDeliveredDaysAgo(4);
-  await page.goto(`/richiesta/com-e-andata/${id}`);
+  const token = "c3".repeat(32);
+  await sql`update leads set follow_up_token = ${token}, follow_up_sent_at = now() where id = ${id}`;
+  await page.goto(`/richiesta/com-e-andata/${token}`);
   await page.getByRole("button", { name: "Sì, mi ha ricontattato" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Grazie per averci risposto" })).toBeVisible();
   const [row] = await sql<{ client_contacted: boolean }[]>`select client_contacted from leads where id = ${id}`;

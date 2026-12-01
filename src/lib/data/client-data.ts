@@ -113,7 +113,7 @@ export type DeleteOutcome = "deleted" | "partner" | "admin" | "missing";
 
 /**
  * Cancella l'account del cliente. Le richieste inviate restano alle aziende (lavoro, stato, note) ma senza nome,
- * contatti, descrizione e risposte; i ticket dell'assistenza perdono nome, email e testo dei messaggi del cliente.
+ * contatti, descrizione e risposte; i ticket dell'assistenza perdono nome, email, oggetto e testo dei messaggi del cliente.
  * Chi gestisce un'azienda o il gestionale passa dall'assistenza: ci sono abbonamento, fatture e dati di altri.
  */
 /** Chi gestisce un'azienda o il gestionale non può eliminare l'account da sé: la pagina lo dice prima, invece del modulo. */
@@ -152,7 +152,11 @@ export async function deleteClientAccount(userId: string): Promise<DeleteOutcome
       .update(supportMessages)
       .set({ body: "[messaggio cancellato su richiesta del cliente]", authorName: "Cliente cancellato" })
       .where(and(inArray(supportMessages.ticketId, tickets), eq(supportMessages.kind, "inbound")));
-    await tx.update(supportTickets).set({ requesterName: "Cliente cancellato", requesterEmail: "" }).where(eq(supportTickets.userId, userId));
+    // Anche l'oggetto: è testo libero del cliente e può contenere dati personali.
+    await tx
+      .update(supportTickets)
+      .set({ requesterName: "Cliente cancellato", requesterEmail: "", subject: "[oggetto cancellato su richiesta del cliente]" })
+      .where(eq(supportTickets.userId, userId));
     // Sessioni, link monouso e accessi Google/Apple se ne vanno con l'utente (on delete cascade).
     await tx.delete(users).where(eq(users.id, userId));
     await tx.insert(auditLogs).values({ actor: `user:${userId}`, action: "account.deleted", entity: "user", entityId: userId });

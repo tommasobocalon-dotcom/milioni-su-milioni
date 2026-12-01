@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { BellLink, UnreadBell } from "@/components/partner/bell";
 import { BoostLock } from "@/components/partner/boost-lock";
 import { CompanySwitcher } from "@/components/partner/company-switcher";
+import { CompanySync } from "@/components/partner/company-sync";
 import { PartnerSidebar } from "@/components/partner/sidebar";
 import { PartnerTabs } from "@/components/partner/tabs";
 import { EmailVerifyBanner } from "@/components/site/email-verify-banner";
@@ -45,6 +46,17 @@ async function ViewFrame({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** Le altre schede aperte si allineano all'azienda scelta (solo per chi gestisce davvero, non nella vista del team). */
+async function CompanySyncForSession() {
+  const { partner, view } = await requirePartner({ allowSuspended: true, allowView: true });
+  return view ? null : <CompanySync partnerId={partner.id} />;
+}
+
+/** Avvisi della sessione di chi guarda (es. conferma email): durante la vista del team non si mostrano. */
+async function NotInView({ children }: { children: React.ReactNode }) {
+  return (await currentPartnerView()) ? null : children;
+}
+
 /** In cima alla pagina, prima di ogni altro avviso: chi guarda deve capire subito che è la vista del team. */
 async function ViewBanner() {
   if (!(await currentPartnerView())) return null;
@@ -78,7 +90,9 @@ export default function PartnerLayout({ children }: LayoutProps<"/area-partner">
         </Suspense>
         <Suspense fallback={null}>
           <div className="mb-6 empty:hidden">
-            <EmailVerifyBanner audience="business" />
+            <NotInView>
+              <EmailVerifyBanner audience="business" />
+            </NotInView>
           </div>
         </Suspense>
         <Suspense fallback={null}>
@@ -88,6 +102,7 @@ export default function PartnerLayout({ children }: LayoutProps<"/area-partner">
         </Suspense>
         <Suspense fallback={null}>
           <CompanySwitcher />
+          <CompanySyncForSession />
         </Suspense>
         {/* L'URL è un dato della richiesta: le schede arrivano dentro un Suspense. */}
         <Suspense fallback={null}>

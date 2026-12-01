@@ -61,11 +61,11 @@ function event(type: Stripe.Event.Type, object: object) {
   return handleStripeEvent({ type, data: { object } } as Stripe.Event);
 }
 
-function subscription(status = "active", invoiceStatus = "paid") {
+function subscription(status = "active", invoiceStatus = "paid", billingReason = "subscription_create") {
   return {
     id: "sub_1", status, customer: "cus_1", metadata: { partnerId }, schedule: null,
     cancel_at_period_end: false, cancel_at: null,
-    latest_invoice: { id: "in_1", status: invoiceStatus, amount_paid: 100 },
+    latest_invoice: { id: "in_1", status: invoiceStatus, amount_paid: 100, billing_reason: billingReason },
     items: { data: [{ id: "si_1", price: { id: "price_normal_month", lookup_key: "geco_normal_monthly" },
       current_period_start: 100, current_period_end: 200 }] },
   };
@@ -186,6 +186,14 @@ describe("Allineamento abbonamento", () => {
     expect(subscriptionWrites).toHaveBeenLastCalledWith(expect.objectContaining({ status: "active" }));
     expect(writes).toHaveBeenCalledWith(subscriptions, { status: "cancelled" }, expect.anything());
     expect(fake.unlock).toHaveBeenCalledExactlyOnceWith(fake.db, partnerId);
+  });
+
+  it("al rinnovo, con la fattura nuova ancora da incassare, la scheda resta online", async () => {
+    // Stripe crea la fattura del rinnovo come bozza un'ora prima dell'addebito (con SEPA l'incasso dura giorni).
+    const renewing = subscription("active", "draft", "subscription_cycle");
+    fake.stripe.subscriptions.retrieve.mockResolvedValueOnce(renewing);
+    await event("customer.subscription.updated", renewing);
+    expect(subscriptionWrites).toHaveBeenLastCalledWith(expect.objectContaining({ status: "active" }));
   });
 
   it("rilegge dopo il lock e ignora un vecchio evento che indicava attivo", async () => {

@@ -60,7 +60,7 @@ function ImagePicker({ name, label, current, alt, round }: { name: string; label
 }
 
 /** Modifica profilo: persona (nome, cognome, foto), azienda (logo, dati fiscali, sede, presentazione, contatti) e dati della scheda pubblica. */
-export function ProfileForm({ values, canEditFiscal }: { values: ProfileValues; canEditFiscal: boolean }) {
+export function ProfileForm({ values, canEditFiscal, partnerId }: { values: ProfileValues; canEditFiscal: boolean; partnerId: string }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(updateProfile, {});
   const fullName = `${values.firstName} ${values.lastName}`.trim();
 
@@ -71,6 +71,8 @@ export function ProfileForm({ values, canEditFiscal }: { values: ProfileValues; 
         const data = new FormData(e.currentTarget);
         startTransition(() => action(data));
       }} className="flex flex-col gap-6">
+      {/* Azienda mostrata: il server la confronta con quella della sessione (cambio azienda in un'altra scheda). */}
+      <input type="hidden" name="partnerId" value={partnerId} />
       <section className="flex flex-col gap-5 rounded-lg border border-line bg-surface p-6">
         <h2 className="text-h3 font-semibold">Titolare</h2>
         <ImagePicker name="avatar" label="foto profilo" current={values.avatarUrl} alt={fullName || "Foto"} round />

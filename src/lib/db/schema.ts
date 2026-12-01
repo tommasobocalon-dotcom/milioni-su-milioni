@@ -74,7 +74,6 @@ export const oauthAccounts = pgTable(
   (t) => [primaryKey({ columns: [t.provider, t.providerUserId] }), index("oauth_accounts_user_idx").on(t.userId)],
 );
 
-/** Sessioni lato server: nel cookie c'è il token, qui solo il suo hash SHA-256. */
 /**
  * "Vedi come l'azienda" (PRD §10): il team apre l'Area Partner di un'azienda in sola lettura. `id` è l'hash del
  * codice: prima quello usa e getta del link dal gestionale, poi, aperta la vista, quello del cookie sul sito.
@@ -97,6 +96,7 @@ export const partnerViews = pgTable(
   (t) => [index("partner_views_partner_idx").on(t.partnerId)],
 );
 
+/** Sessioni lato server: nel cookie c'è il token, qui solo il suo hash SHA-256. */
 export const sessions = pgTable(
   "sessions",
   {
@@ -443,6 +443,11 @@ export const leads = pgTable(
     notes: text("notes"),
     /** Email "Com'è andata?" al cliente, qualche giorno dopo la consegna (lead-follow-up.ts). */
     followUpSentAt: timestamp("follow_up_sent_at", { withTimezone: true }),
+    /**
+     * Codice segreto del link "Com'è andata?", creato all'invio dell'email. Non è l'id della richiesta perché l'azienda
+     * l'id lo conosce (Area Partner) e potrebbe rispondere al posto del cliente.
+     */
+    followUpToken: text("follow_up_token"),
     /** Risposta del cliente: true = l'azienda l'ha ricontattato, false = no, null = nessuna risposta. */
     clientContacted: boolean("client_contacted"),
     clientAnsweredAt: timestamp("client_answered_at", { withTimezone: true }),
@@ -452,6 +457,7 @@ export const leads = pgTable(
     index("leads_partner_idx").on(t.partnerId, t.createdAt),
     index("leads_duplicate_idx").on(t.partnerId, t.clientPhone),
     index("leads_created_idx").on(t.createdAt),
+    index("leads_follow_up_token_idx").on(t.followUpToken),
   ],
 );
 

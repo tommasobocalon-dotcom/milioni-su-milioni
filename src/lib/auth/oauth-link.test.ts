@@ -30,7 +30,15 @@ describe.skipIf(!UP)("collegamento di Google/Apple a un account esistente", () =
     return id;
   }
 
-  const profile = (email: string) => ({ provider: "google" as const, subject: `sub-${email}`, email, emailVerified: true, name: "Proprietaria vera" });
+  // Google garantisce chi possiede la casella solo per Gmail e per i domini aziendali (Workspace, claim `hd`).
+  const profile = (email: string, emailAuthoritative = true) => ({
+    provider: "google" as const,
+    subject: `sub-${email}`,
+    email,
+    emailVerified: true,
+    emailAuthoritative,
+    name: "Proprietaria vera",
+  });
 
   const state = async (id: string) => {
     const [u] = await owner<{ password_hash: string | null; email_verified_at: Date | null }[]>`
@@ -54,6 +62,14 @@ describe.skipIf(!UP)("collegamento di Google/Apple a un account esistente", () =
     const id = await passwordAccount(email, false);
     expect(await oauth.userForOAuthProfile(profile(email))).toBe(id);
     expect(await state(id)).toEqual({ password: null, verified: true, sessions: 0 });
+  });
+
+  it("con un'email non Gmail e senza dominio aziendale non si collega a un account esistente", async () => {
+    // Google segna verificata un'email esterna anche se la casella nel frattempo è passata a un'altra persona.
+    const email = `prova-oauth-esterna-${Date.now()}@example.com`;
+    const id = await passwordAccount(email, true);
+    await expect(oauth.userForOAuthProfile(profile(email, false))).rejects.toMatchObject({ code: "link" });
+    expect(await state(id)).toEqual({ password: "scrypt$finto", verified: true, sessions: 1 });
   });
 
   it("su un account con l'email già confermata lascia password e sessioni", async () => {

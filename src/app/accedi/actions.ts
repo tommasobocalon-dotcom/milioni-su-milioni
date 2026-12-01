@@ -1,6 +1,6 @@
 "use server";
 
-import { and, count, eq, gt, sql } from "drizzle-orm";
+import { and, count, eq, gt, isNull, sql } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { consumeAuthToken, sendEmailVerificationLink, sendPasswordResetLink } from "@/lib/auth/email-links";
@@ -10,7 +10,7 @@ import { logError } from "@/lib/domain/log";
 import { alertTeam } from "@/lib/notify";
 import { TURNSTILE_ERROR, turnstileOk } from "@/lib/security/turnstile";
 import { db } from "@/lib/db/client";
-import { auditLogs, oauthAccounts, sessions, users } from "@/lib/db/schema";
+import { auditLogs, authTokens, oauthAccounts, sessions, users } from "@/lib/db/schema";
 import { normalizeEmail } from "@/lib/domain/otp";
 import { LEGAL_VERSION } from "@/lib/domain/legal";
 import { burnPasswordCheck, hashPassword, PASSWORD_MAX, passwordProblem, verifyPassword } from "@/lib/domain/password";
@@ -138,6 +138,11 @@ export async function resetPassword(token: string, password: string, audience: A
     // Chi apre il link dimostra di avere l'email: la consideriamo confermata.
     await tx.update(users).set({ passwordHash, emailVerifiedAt: sql`coalesce(${users.emailVerifiedAt}, now())` }).where(eq(users.id, id));
     await tx.delete(sessions).where(eq(sessions.userId, id));
+    // Anche gli altri link di recupero ancora aperti smettono di valere: la password è appena cambiata.
+    await tx
+      .update(authTokens)
+      .set({ usedAt: new Date() })
+      .where(and(eq(authTokens.userId, id), eq(authTokens.purpose, "password_reset"), isNull(authTokens.usedAt)));
     await tx.insert(auditLogs).values({ actor: id, action: "auth.password_reset", entity: "user", entityId: id });
     return id;
   });

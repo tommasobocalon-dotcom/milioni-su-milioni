@@ -35,7 +35,8 @@ export function toInvoiceRow(inv: Stripe.Invoice): InvoiceRow {
     customerId: typeof inv.customer === "string" ? inv.customer : (inv.customer?.id ?? null),
     customerName: inv.customer_name,
     customerEmail: inv.customer_email,
-    subtotalCents: inv.subtotal_excluding_tax ?? inv.subtotal,
+    // Imponibile dopo gli sconti (promo del primo mese): il totale meno l'IVA, non il prezzo di listino.
+    subtotalCents: inv.total_excluding_tax ?? inv.total - (inv.total_taxes ?? []).reduce((sum, t) => sum + t.amount, 0),
     taxCents: (inv.total_taxes ?? []).reduce((sum, t) => sum + t.amount, 0),
     totalCents: inv.total,
     description: inv.lines.data

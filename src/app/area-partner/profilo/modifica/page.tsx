@@ -48,6 +48,7 @@ async function Profile() {
     <div className="flex flex-col gap-6">
       <PartnerPageHeader title="Modifica profilo" subtitle="I tuoi dati, quelli della tua azienda e della scheda pubblica" partnerName={partner.displayName} logoUrl={partner.logoUrl} />
       <ProfileForm
+        partnerId={partner.id}
         canEditFiscal={memberRole === "owner"}
         values={{
           ...p,

@@ -153,17 +153,23 @@ export async function createQuestionAction(categoryId: string, _prev: FormState,
   if (!parsed.success) return { error: firstError(parsed.error) };
   const serviceId = await serviceOf(categoryId, fd.get("serviceId"));
   if (serviceId === undefined) return { error: "Servizio non valido" };
-  const existing = await db.select({ key: serviceQuestions.key, order: serviceQuestions.sortOrder }).from(serviceQuestions).where(eq(serviceQuestions.categoryId, categoryId));
-  const [row] = await db
-    .insert(serviceQuestions)
-    .values({
-      categoryId,
-      serviceId,
-      ...parsed.data,
-      key: uniqueQuestionKey(parsed.data.label, existing.map((q) => q.key)),
-      sortOrder: Math.max(0, ...existing.map((q) => q.order)) + 1,
-    })
-    .returning({ id: serviceQuestions.id });
+  // Due operatori che aggiungono insieme una domanda nella stessa categoria si mettono in fila: altrimenti potrebbero
+  // leggere le stesse chiavi e salvarne due uguali, e nel modulo le due domande condividerebbero la risposta.
+  const row = await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`questions:${categoryId}`}))`);
+    const existing = await tx.select({ key: serviceQuestions.key, order: serviceQuestions.sortOrder }).from(serviceQuestions).where(eq(serviceQuestions.categoryId, categoryId));
+    const [created] = await tx
+      .insert(serviceQuestions)
+      .values({
+        categoryId,
+        serviceId,
+        ...parsed.data,
+        key: uniqueQuestionKey(parsed.data.label, existing.map((q) => q.key)),
+        sortOrder: Math.max(0, ...existing.map((q) => q.order)) + 1,
+      })
+      .returning({ id: serviceQuestions.id });
+    return created;
+  });
   await audit(admin.email, "question.create", row.id, { categoryId, label: parsed.data.label });
   refresh(categoryId);
   return { ok: "Domanda aggiunta" };

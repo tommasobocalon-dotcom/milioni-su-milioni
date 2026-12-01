@@ -4,6 +4,7 @@ import { z } from "zod";
 import { createPartnerView } from "@/lib/auth/partner-view";
 import { requireAdmin } from "@/lib/auth/session";
 import { db } from "@/lib/db/client";
+import { sameOrigin } from "@/lib/domain/same-origin";
 import { auditLogs, partnerMembers } from "@/lib/db/schema";
 
 /**
@@ -13,6 +14,8 @@ import { auditLogs, partnerMembers } from "@/lib/db/schema";
  * del browser e il cookie della vista non arriverebbe mai.
  */
 export async function POST(request: NextRequest, { params }: RouteContext<"/admin/partner/[id]/vista">) {
+  // Solo dal gestionale stesso: un'altra pagina dello stesso dominio (es. il sito) non può aprire viste a nome dell'admin.
+  if (!sameOrigin(request)) return new NextResponse(null, { status: 403 });
   const admin = await requireAdmin();
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) return new NextResponse(null, { status: 404 });

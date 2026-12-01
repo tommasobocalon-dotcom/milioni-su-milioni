@@ -477,6 +477,12 @@ function refreshPublicPages(slug: string) {
 
 /** L'evento indica l'azienda. Lo stato Stripe si rilegge solo dopo aver acquisito il lock. */
 async function syncSubscription(subscriptionId: string, partnerId: string | undefined, customerId: string | null) {
+  // Evento senza l'azienda (ridotto o vecchio): la si legge dall'abbonamento in Stripe.
+  if (!partnerId && !customerId) {
+    const sub = await stripe().subscriptions.retrieve(subscriptionId);
+    partnerId = sub.metadata.partnerId;
+    customerId = idOf(sub.customer);
+  }
   if (!partnerId && customerId) {
     const [partner] = await db.select({ id: partners.id }).from(partners).where(eq(partners.stripeCustomerId, customerId));
     partnerId = partner?.id;
@@ -714,7 +720,7 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<void> {
     case "customer.subscription.paused":
     case "customer.subscription.resumed": {
       const sub = event.data.object;
-      await syncSubscription(sub.id, sub.metadata.partnerId, idOf(sub.customer));
+      await syncSubscription(sub.id, sub.metadata?.partnerId, idOf(sub.customer));
       return;
     }
 

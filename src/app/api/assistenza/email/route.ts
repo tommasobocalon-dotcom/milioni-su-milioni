@@ -16,7 +16,7 @@ export async function POST(request: NextRequest) {
   let payload: unknown;
   if (request.headers.get("svix-id")) {
     const secret = process.env.RESEND_INBOUND_SECRET;
-    if (!secret) return NextResponse.json({ error: "Ricezione email non configurata" }, { status: 503 });
+    if (!secret) return NextResponse.json({ error: "Non trovato" }, { status: 404 }); // spenta: non rivela che esiste
     const signed = verifySvixSignature(
       body,
       { id: request.headers.get("svix-id"), timestamp: request.headers.get("svix-timestamp"), signature: request.headers.get("svix-signature") },
@@ -34,7 +34,7 @@ export async function POST(request: NextRequest) {
     }
   } else {
     const token = process.env.INBOUND_EMAIL_TOKEN;
-    if (!token) return NextResponse.json({ error: "Ricezione email non configurata" }, { status: 503 });
+    if (!token) return NextResponse.json({ error: "Non trovato" }, { status: 404 }); // spenta: non rivela che esiste
     if (!sameSecret(request.nextUrl.searchParams.get("token") ?? "", token)) return NextResponse.json({ error: "Non autorizzato" }, { status: 401 });
     try {
       payload = JSON.parse(body);

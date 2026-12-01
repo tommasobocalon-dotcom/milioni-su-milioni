@@ -30,7 +30,7 @@ describe.skipIf(!UP)("email \"Com'è andata?\"", () => {
       insert into leads
       select * from jsonb_populate_record(null::leads, (select to_jsonb(l) from leads l limit 1)
         || jsonb_build_object('id', gen_random_uuid(), 'delivered_at', ${at}::text, 'verified_at', ${at}::text,
-             'charge', 'quota', 'report_status', null, 'follow_up_sent_at', null, 'client_contacted', null,
+             'charge', 'quota', 'report_status', null, 'follow_up_sent_at', null, 'follow_up_token', null, 'client_contacted', null,
              'client_answered_at', null)
         || ${owner.json(extra as never)})
       returning id`;
@@ -38,12 +38,14 @@ describe.skipIf(!UP)("email \"Com'è andata?\"", () => {
     return id;
   }
 
+  const tokenOf = async (id: string) => (await owner<{ t: string | null }[]>`select follow_up_token as t from leads where id = ${id}`)[0].t;
+
   beforeAll(async () => {
     process.env.DATABASE_URL = URL_E2E;
     vi.doMock("@/lib/notify", () => ({
       sendEmail: async (_to: string, _subject: string, text: string) => {
-        const id = text.match(/com-e-andata\/([0-9a-f-]{36})/)?.[1];
-        if (id) sent.push(id);
+        const token = text.match(/com-e-andata\/([0-9a-f]{64})/)?.[1];
+        if (token) sent.push(token);
       },
     }));
     followUp = await import("./lead-follow-up");
@@ -62,23 +64,30 @@ describe.skipIf(!UP)("email \"Com'è andata?\"", () => {
     const rejected = await deliveredLead(5, { report_status: "accepted" });
 
     await followUp.sendFollowUps(now);
-    expect(sent).toContain(due);
-    for (const id of [tooRecent, tooOld, answered, rejected]) expect(sent).not.toContain(id);
+    // Il link porta il codice segreto della richiesta, non il suo id.
+    const dueToken = await tokenOf(due);
+    expect(dueToken).toMatch(/^[0-9a-f]{64}$/);
+    expect(sent).toContain(dueToken);
+    for (const id of [tooRecent, tooOld, answered, rejected]) expect(await tokenOf(id)).toBeNull();
 
     sent.length = 0;
     await followUp.sendFollowUps(now);
-    expect(sent).not.toContain(due);
+    expect(sent).not.toContain(dueToken);
   });
 
   it("salva la risposta del cliente solo sulle richieste consegnate", async () => {
-    const id = await deliveredLead(4);
-    expect(await followUp.answerFollowUp(id, false)).toBe(true);
+    const token = "a1".repeat(32);
+    const id = await deliveredLead(4, { follow_up_token: token });
+    // L'id della richiesta lo conosce anche l'azienda: da solo non basta per rispondere.
+    expect(await followUp.answerFollowUp(id, true)).toBe(false);
+    expect(await followUp.answerFollowUp(token, false)).toBe(true);
     const [row] = await owner<{ client_contacted: boolean; client_answered_at: Date | null }[]>`
       select client_contacted, client_answered_at from leads where id = ${id}`;
     expect(row.client_contacted).toBe(false);
     expect(row.client_answered_at).not.toBeNull();
 
-    const notDelivered = await deliveredLead(4, { delivered_at: null });
-    expect(await followUp.answerFollowUp(notDelivered, true)).toBe(false);
+    const notDeliveredToken = "b2".repeat(32);
+    await deliveredLead(4, { delivered_at: null, follow_up_token: notDeliveredToken });
+    expect(await followUp.answerFollowUp(notDeliveredToken, true)).toBe(false);
   });
 });

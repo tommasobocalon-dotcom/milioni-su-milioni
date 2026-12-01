@@ -12,7 +12,8 @@ import { logError } from "@/lib/domain/log";
 export const metadata = { title: "Fatture" };
 
 const Filters = z.object({
-  azienda: z.uuid().optional().catch(undefined),
+  // Un filtro presente ma non valido non deve diventare "tutte le aziende": si mostra un errore.
+  azienda: z.union([z.literal(""), z.uuid()]).optional().catch("non-valida"),
   dopo: z
     .string()
     .regex(/^in_[A-Za-z0-9]+$/)
@@ -25,14 +26,14 @@ export default function InvoicesPage({ searchParams }: PageProps<"/admin/fatture
     <Suspense fallback={<AdminSkeleton />}>
       {searchParams.then((sp) => {
         const f = Filters.parse({ azienda: sp.azienda, dopo: sp.dopo });
-        return <Invoices partnerId={f.azienda} after={f.dopo} />;
+        return <Invoices partnerId={f.azienda || undefined} invalid={f.azienda === "non-valida"} after={f.dopo} />;
       })}
     </Suspense>
   );
 }
 
 /** Fatture di Stripe lette al momento: tutte o di una sola azienda, 50 per pagina. */
-async function Invoices({ partnerId, after }: { partnerId?: string; after?: string }) {
+async function Invoices({ partnerId, invalid, after }: { partnerId?: string; invalid?: boolean; after?: string }) {
   await requireAdmin();
   await connection();
   const header = <AdminPageHeader title="Fatture" subtitle="Ricevute dei pagamenti da Stripe, aggiornate a ogni apertura. La fattura elettronica la emette il commercialista." />;
@@ -49,7 +50,9 @@ async function Invoices({ partnerId, after }: { partnerId?: string; after?: stri
 
   const [companies, result] = await Promise.all([
     listInvoicedPartners(),
-    listInvoices({ partnerId, after }).catch((e) => {
+    invalid
+      ? Promise.resolve({ rows: [], next: null })
+      : listInvoices({ partnerId, after }).catch((e) => {
       logError("[fatture] lettura da Stripe non riuscita", e);
       return null;
     }),
@@ -84,6 +87,8 @@ async function Invoices({ partnerId, after }: { partnerId?: string; after?: stri
         <div className="border-t border-line">
           {!result ? (
             <Empty>Stripe non risponde in questo momento: riprova tra poco.</Empty>
+          ) : invalid ? (
+            <Empty>Azienda non valida nel filtro: scegline una dall&apos;elenco.</Empty>
           ) : result.rows.length === 0 ? (
             <Empty>{partnerId ? "Nessuna fattura per questa azienda." : "Nessuna fattura."}</Empty>
           ) : (

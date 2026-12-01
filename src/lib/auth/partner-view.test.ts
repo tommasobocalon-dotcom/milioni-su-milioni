@@ -25,7 +25,7 @@ describe.skipIf(!UP)("vista dell'Area Partner dal gestionale", () => {
     process.env.DATABASE_URL = URL_E2E;
     view = await import("./partner-view");
     [{ id: partnerId }] = await owner<{ id: string }[]>`select id from partners limit 1`;
-    [{ id: adminId }] = await owner<{ id: string }[]>`select id from users limit 1`;
+    [{ id: adminId }] = await owner<{ id: string }[]>`select id from users where role = 'admin' limit 1`;
   });
 
   afterAll(async () => {
@@ -51,6 +51,19 @@ describe.skipIf(!UP)("vista dell'Area Partner dal gestionale", () => {
     const cookie = await view.openPartnerView(link, start);
     expect(await view.findPartnerView(cookie!, later)).toBeNull();
     expect(await view.openPartnerView(await view.createPartnerView(adminId, partnerId, start), later)).toBeNull();
+  });
+
+  it("tolto il ruolo di amministratore, la vista aperta non vale più", async () => {
+    // Un utente che non è (più) amministratore, con una vista ancora entro l'ora.
+    const [{ id: client }] = await owner<{ id: string }[]>`
+      insert into users (email, name, role) values (${`ex-admin-${Date.now()}@example.com`}, 'Ex admin', 'client') returning id`;
+    try {
+      const cookie = await view.openPartnerView(await view.createPartnerView(client, partnerId));
+      expect(cookie).toBeTruthy();
+      expect(await view.findPartnerView(cookie!)).toBeNull();
+    } finally {
+      await owner`delete from users where id = ${client}`;
+    }
   });
 
   it("chiusa la vista, il cookie non vale più", async () => {

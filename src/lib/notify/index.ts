@@ -70,7 +70,7 @@ const lastAlert = new Map<string, number>();
 // ponytail: limite per istanza e invio con lo stesso Brevo; se Brevo è giù l'avviso resta solo nei log. Sentry quando serve.
 export async function alertTeam(subject: string, details: string): Promise<void> {
   // Nel log del server senza email e dati dei moduli; l'email al team ha il testo completo.
-  console.error(`[allarme] ${subject}\n${scrubText(details)}`);
+  console.error(`[allarme] ${scrubText(subject)}\n${scrubText(details)}`);
   const now = Date.now();
   if (now - (lastAlert.get(subject) ?? -Infinity) < ALERT_EVERY_MS) return;
   lastAlert.set(subject, now);

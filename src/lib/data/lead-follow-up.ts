@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, gt, inArray, isNotNull, isNull, lte, ne, or } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { leads, municipalities, partners } from "@/lib/db/schema";
 import { sendEmail } from "@/lib/notify";
@@ -21,7 +21,8 @@ export async function sendFollowUps(now = new Date()): Promise<number> {
   // ponytail: un'unica UPDATE senza limite; a qualche migliaio di richieste al giorno dividere in blocchi.
   const due = await db
     .update(leads)
-    .set({ followUpSentAt: now })
+    // Codice nuovo a ogni invio (256 bit da due uuid casuali): il link non usa l'id della richiesta, che l'azienda conosce.
+    .set({ followUpSentAt: now, followUpToken: sql`replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '')` })
     .where(
       and(
         isNull(leads.followUpSentAt),
@@ -38,6 +39,7 @@ export async function sendFollowUps(now = new Date()): Promise<number> {
   const rows = await db
     .select({
       id: leads.id,
+      token: leads.followUpToken,
       email: leads.clientEmail,
       name: leads.clientName,
       requestType: leads.requestType,
@@ -59,7 +61,7 @@ export async function sendFollowUps(now = new Date()): Promise<number> {
         [
           `Ciao ${r.name},`,
           `qualche giorno fa hai chiesto a ${r.partnerName} di ricontattarti per "${r.requestType}" ${aLuogo(r.municipality)}.`,
-          `Ti ha richiamato? Diccelo con un clic: ${appUrl}/richiesta/com-e-andata/${r.id}`,
+          `Ti ha richiamato? Diccelo con un clic: ${appUrl}/richiesta/com-e-andata/${r.token}`,
           "Se nessuno si è fatto sentire, nella stessa pagina trovi altre aziende della tua zona a cui chiedere.",
         ].join("\n\n"),
       );
@@ -72,12 +74,16 @@ export async function sendFollowUps(now = new Date()): Promise<number> {
   return sent;
 }
 
-/** Risposta del cliente dalla pagina /richiesta/com-e-andata/[id]. Solo richieste consegnate; false se non lo è. */
-export async function answerFollowUp(leadId: string, contacted: boolean): Promise<boolean> {
+/** Il codice del link "Com'è andata?": 64 caratteri esadecimali. */
+export const isFollowUpToken = (v: string) => /^[0-9a-f]{64}$/.test(v);
+
+/** Risposta del cliente dalla pagina /richiesta/com-e-andata/[codice]. Solo richieste consegnate; false se non lo è. */
+export async function answerFollowUp(token: string, contacted: boolean): Promise<boolean> {
+  if (!isFollowUpToken(token)) return false;
   const updated = await db
     .update(leads)
     .set({ clientContacted: contacted, clientAnsweredAt: new Date() })
-    .where(and(eq(leads.id, leadId), isNotNull(leads.deliveredAt)))
+    .where(and(eq(leads.followUpToken, token), isNotNull(leads.deliveredAt)))
     .returning({ id: leads.id });
   return updated.length > 0;
 }

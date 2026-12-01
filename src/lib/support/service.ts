@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db/client";
-import { auditLogs, partnerMembers, supportMessages, supportTickets, users } from "@/lib/db/schema";
+import { auditLogs, partnerMembers, partners, supportMessages, supportTickets, users } from "@/lib/db/schema";
 import {
   cleanSubject,
   isAutomatedSender,
@@ -45,6 +45,8 @@ export type NewTicket = {
   requesterEmail: string;
   /** Utente della sessione: solo così l'identità è verificata. */
   sessionUserId?: string | null;
+  /** Azienda scelta nell'Area Partner (requirePartner): con più aziende, il ticket va a quella e non alla prima. */
+  partnerId?: string | null;
   emailMessageId?: string | null;
 };
 
@@ -57,7 +59,14 @@ async function accountFor(email: string, sessionUserId?: string | null) {
     ? [{ id: sessionUserId }]
     : await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
   if (!u) return { userId: null, partnerId: null };
-  const [m] = await db.select({ partnerId: partnerMembers.partnerId }).from(partnerMembers).where(eq(partnerMembers.userId, u.id)).limit(1);
+  // Con più aziende sempre la stessa, la prima registrata (come requirePartner): senza ordine Postgres ne sceglie una a caso.
+  const [m] = await db
+    .select({ partnerId: partnerMembers.partnerId })
+    .from(partnerMembers)
+    .innerJoin(partners, eq(partners.id, partnerMembers.partnerId))
+    .where(eq(partnerMembers.userId, u.id))
+    .orderBy(partners.createdAt, partners.id)
+    .limit(1);
   return { userId: u.id, partnerId: m?.partnerId ?? null };
 }
 
@@ -93,7 +102,7 @@ export async function openTicket(input: NewTicket): Promise<{ id: string; number
         requesterName: input.requesterName,
         requesterEmail: email,
         userId: account.userId,
-        partnerId: account.partnerId,
+        partnerId: input.partnerId ?? account.partnerId,
         // Solo con la sessione il ticket compare in Area Partner e nell'area cliente (policy RLS, migrazione 0034).
         openedFromAccount: !!input.sessionUserId,
         lastMessageAt: now,

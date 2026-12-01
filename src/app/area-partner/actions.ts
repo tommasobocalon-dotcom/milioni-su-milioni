@@ -156,8 +156,16 @@ async function saveImage(folder: "partners" | "avatars", partnerId: string, file
 }
 
 /** Profilo: dati della persona (nome, foto) e dell'azienda (logo, dati fiscali, sede, presentazione). */
+/**
+ * Con più aziende la scelta sta in un cookie (geco_azienda): una scheda ancora aperta su A, dopo aver scelto B in
+ * un'altra, agirebbe su B. I moduli che fanno più danni mandano l'azienda mostrata e il server la confronta.
+ */
+const OTHER_TAB = "Nel frattempo hai scelto un'altra azienda in un'altra scheda: ricarica la pagina e riprova.";
+const shownIsCurrent = (formData: FormData, partnerId: string) => formData.get("partnerId") === partnerId;
+
 export async function updateProfile(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const { user, partner, memberRole } = await requirePartner();
+  if (!shownIsCurrent(formData, partner.id)) return { error: OTHER_TAB };
   const field = (k: string) => formData.get(k) ?? undefined;
   const parsed = ProfileSchema.safeParse(
     Object.fromEntries(["firstName", "lastName", "businessName", "vatNumber", "address", "tagline", "description", "phone", "email", "specialties", "openingHours", "foundedYear"].map((k) => [k, field(k)])),
@@ -221,7 +229,8 @@ const PortfolioSchema = z.object({
   municipalityId: optionalInt(1_000_000),
   // Solo immobili (agenzie)
   contract: z.enum(PROPERTY_CONTRACT_VALUES).optional(),
-  priceEuro: optionalInt(100_000_000),
+  // In centesimi deve stare in un integer di PostgreSQL (2,1 miliardi): oltre 21 milioni di € è un errore di battitura.
+  priceEuro: optionalInt(21_000_000),
   sqm: optionalInt(100_000),
   rooms: optionalInt(100),
   hasBeforeAfter: z.literal("on").optional(),
@@ -454,6 +463,7 @@ export type CancelState = { error?: string };
  */
 export async function cancelSubscription(_prev: CancelState, formData: FormData): Promise<CancelState> {
   const { user, partner, memberRole } = await requirePartner({ allowSuspended: true });
+  if (!shownIsCurrent(formData, partner.id)) return { error: OTHER_TAB };
   if (memberRole !== "owner") return { error: "Solo il titolare dell'account può disdire l'abbonamento" };
   if (!stripeConfigured()) return { error: "I pagamenti online non sono ancora attivi" };
   const reason = CANCEL_REASONS.find((r) => r.value === formData.get("reason"));
@@ -528,7 +538,9 @@ export async function startHomeSponsorCheckout(code: string): Promise<CheckoutSt
 /** Solo in sviluppo e sul sito di prova senza Stripe: attiva il logo in Home senza pagamento. */
 export async function simulateHomeSponsor(code: string) {
   if (!demoMode() || stripeConfigured()) return;
-  const { user, partner } = await requirePartner();
+  const { user, partner, memberRole } = await requirePartner();
+  // Come i pagamenti veri (billingAction): solo il titolare.
+  if (memberRole !== "owner") return;
   const pkg = HOME_SPONSOR_PACKAGES.find((p) => p.code === code);
   if (!pkg || !(await canBuyPackages(partner.id))) return;
   await db.transaction(async (tx) => {
@@ -549,7 +561,9 @@ export async function startSearchBoostCheckout(code: string): Promise<CheckoutSt
 /** Solo in sviluppo e sul sito di prova senza Stripe: attiva il boost nella ricerca senza pagamento. */
 export async function simulateSearchBoost(code: string) {
   if (!demoMode() || stripeConfigured()) return;
-  const { user, partner } = await requirePartner();
+  const { user, partner, memberRole } = await requirePartner();
+  // Come i pagamenti veri (billingAction): solo il titolare.
+  if (memberRole !== "owner") return;
   const pkg = SEARCH_BOOST_PACKAGES.find((p) => p.code === code);
   if (!pkg || !(await canBuyPackages(partner.id))) return;
   await db.transaction(async (tx) => {
@@ -572,7 +586,8 @@ export async function startAreaExtensionCheckout(ids: number[]): Promise<Checkou
 /** Solo in sviluppo e sul sito di prova senza Stripe: attiva l'estensione senza pagamento. */
 export async function simulateAreaExtension(ids: number[]): Promise<ActionState> {
   if (!demoMode() || stripeConfigured()) return { error: "Non disponibile" };
-  const { user, partner } = await requirePartner();
+  const { user, partner, memberRole } = await requirePartner();
+  if (memberRole !== "owner") return { error: "Solo il titolare può attivare i pacchetti" };
   const valid = provinceIdsFrom(ids);
   if (!valid || !(await canBuyPackages(partner.id))) return { error: "Scegli almeno una provincia" };
   const added = await db.transaction(async (tx) => {
@@ -680,7 +695,7 @@ const SupportTicketSchema = z.object({
 
 export async function openSupportTicket(_prev: ActionState, formData: FormData): Promise<ActionState> {
   // L'assistenza funziona anche da sospeso: è il modo per chiedere al team perché e come riattivarsi.
-  const { user } = await requirePartner({ allowSuspended: true });
+  const { user, partner } = await requirePartner({ allowSuspended: true });
   const parsed = SupportTicketSchema.safeParse({ topic: formData.get("topic"), subject: formData.get("subject"), body: formData.get("body") });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   if (await ipRateLimited("support_partner", 20, 60)) return { error: "Hai aperto molte richieste nell'ultima ora. Riprova più tardi." };
@@ -692,6 +707,7 @@ export async function openSupportTicket(_prev: ActionState, formData: FormData):
     requesterName: user.name,
     requesterEmail: user.email,
     sessionUserId: user.id,
+    partnerId: partner.id,
   });
   revalidatePath("/area-partner/assistenza");
   redirect(`/area-partner/assistenza/${ticket.number}`);

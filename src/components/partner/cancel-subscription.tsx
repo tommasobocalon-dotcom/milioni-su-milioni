@@ -10,7 +10,7 @@ import { CANCEL_REASONS } from "@/lib/domain/billing";
  * Disdetta in fondo alla pagina Abbonamento: chiusa finché non la apri, dice prima cosa succede e quando, poi chiede
  * il motivo (facoltativo) e la conferma. Niente offerte per trattenere: "Conferma la disdetta" è sempre a un clic.
  */
-export function CancelSubscription({ until, owner }: { until: string; owner: boolean }) {
+export function CancelSubscription({ until, owner, partnerId }: { until: string; owner: boolean; partnerId: string }) {
   const [state, action, pending] = useActionState<CancelState, FormData>(cancelSubscription, {});
   return (
     <details className="rounded-lg border border-line bg-surface p-5 open:flex open:flex-col open:gap-4">
@@ -28,6 +28,7 @@ export function CancelSubscription({ until, owner }: { until: string; owner: boo
       </div>
       {owner ? (
         <form action={action} className="flex flex-col gap-4">
+          <input type="hidden" name="partnerId" value={partnerId} />
           <Field label="Perché disdici? (facoltativo)" htmlFor="cancel-reason">
             <Select id="cancel-reason" name="reason" defaultValue="">
               <option value="">Preferisco non dirlo</option>

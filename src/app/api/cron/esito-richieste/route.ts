@@ -12,6 +12,8 @@ export async function GET(request: NextRequest) {
   // riceverebbe poi una risposta fissa.
   await connection();
   const secret = process.env.CRON_SECRET;
+  // Su Vercel (VERCEL=1) il segreto è obbligatorio: senza, chiunque potrebbe far partire le email. In locale e nei test no.
+  if (!secret && process.env.VERCEL) return NextResponse.json({ error: "CRON_SECRET non impostata" }, { status: 503 });
   if (secret) {
     const given = Buffer.from(request.headers.get("authorization") ?? "");
     const expected = Buffer.from(`Bearer ${secret}`);

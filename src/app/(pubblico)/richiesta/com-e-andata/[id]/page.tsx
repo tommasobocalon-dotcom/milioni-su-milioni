@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { eq } from "drizzle-orm";
-import { z } from "zod";
+import { isFollowUpToken } from "@/lib/data/lead-follow-up";
 import { PartnerCard } from "@/components/site/partner-card";
 import { Button } from "@/components/ui/button";
 import { alternativesTo } from "@/lib/data/search";
@@ -28,7 +28,8 @@ export default function FollowUpPage({ params }: PageProps<"/richiesta/com-e-and
 }
 
 async function FollowUp({ id }: { id: string }) {
-  if (!z.uuid().safeParse(id).success) notFound();
+  // Il segmento [id] porta il codice segreto del link, non l'id della richiesta (che l'azienda conosce).
+  if (!isFollowUpToken(id)) notFound();
   // Solo dati non personali, come nella pagina di conferma: l'indirizzo arriva per email al cliente.
   const [lead] = await db
     .select({
@@ -47,7 +48,7 @@ async function FollowUp({ id }: { id: string }) {
     .innerJoin(partners, eq(partners.id, leads.partnerId))
     .innerJoin(categories, eq(categories.id, partners.categoryId))
     .innerJoin(municipalities, eq(municipalities.id, leads.municipalityId))
-    .where(eq(leads.id, id));
+    .where(eq(leads.followUpToken, id));
   if (!lead?.deliveredAt) notFound();
 
   const searchHref = lead.partnerType === "agency" ? "/trova-casa" : `/trova-professionista?categoria=${lead.categorySlug}`;

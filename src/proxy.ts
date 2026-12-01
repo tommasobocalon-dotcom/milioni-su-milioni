@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { routeByHost } from "@/lib/domain/admin-host";
+import { isImpossiblePath } from "@/lib/domain/probe-path";
 import { VISITOR_COOKIE } from "@/lib/domain/ranking";
 import { hasSiteAccess, parseSiteAccess } from "@/lib/domain/site-access";
 
@@ -12,6 +13,8 @@ const WEBHOOKS = new Set(["/api/stripe/webhook", "/api/assistenza/email", "/api/
 export function proxy(request: NextRequest) {
   // Stripe, il provider email e il cron di Vercel non conoscono le credenziali del team: hanno firma o token propri (route.ts).
   if (WEBHOOKS.has(request.nextUrl.pathname)) return NextResponse.next();
+  // Indirizzi che nessuna pagina può avere (/.git/HEAD, /CVS/Root…): 404 vero, prima dello streaming che parte col 200.
+  if (isImpossiblePath(request.nextUrl.pathname)) return NextResponse.rewrite(new URL("/_non-esiste", request.url), { status: 404 });
   const logins = parseSiteAccess(process.env.SITE_ACCESS);
   if (logins && !hasSiteAccess(request.headers.get("authorization"), logins)) {
     return new NextResponse("Sito di prova riservato al team.", {

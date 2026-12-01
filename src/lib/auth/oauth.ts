@@ -25,10 +25,21 @@ const jwks = {
 
 type Flow = { provider: OAuthProvider; state: string; nonce: string; verifier: string };
 
-export type OAuthProfile = { provider: OAuthProvider; subject: string; email: string | null; emailVerified: boolean; name: string | null };
+export type OAuthProfile = {
+  provider: OAuthProvider;
+  subject: string;
+  email: string | null;
+  emailVerified: boolean;
+  /**
+   * Il provider garantisce anche chi possiede la casella oggi. Google lo fa solo per Gmail e per i domini aziendali
+   * (Workspace, claim `hd`): per un'email esterna `email_verified` resta vero anche se la casella cambia proprietario.
+   */
+  emailAuthoritative: boolean;
+  name: string | null;
+};
 
 export class OAuthError extends Error {
-  constructor(public code: "config" | "denied" | "state" | "token" | "email") {
+  constructor(public code: "config" | "denied" | "state" | "token" | "email" | "link") {
     super(`OAuth: ${code}`);
   }
 }
@@ -163,6 +174,7 @@ export async function finishOAuth(
     subject: claims.sub as string,
     email,
     emailVerified: claims.email_verified === true || claims.email_verified === "true",
+    emailAuthoritative: provider === "apple" || typeof claims.hd === "string" || /@(gmail|googlemail)\.com$/.test(email ?? ""),
     name,
   };
 }
@@ -183,6 +195,9 @@ export async function userForOAuthProfile(profile: OAuthProfile): Promise<string
   const email = profile.email;
   return db.transaction(async (tx) => {
     const [existing] = await tx.select({ id: users.id, verifiedAt: users.emailVerifiedAt }).from(users).where(eq(users.email, email)).limit(1);
+    // Account già esistente e provider che non garantisce il proprietario attuale della casella: niente collegamento
+    // automatico, si entra con email e password.
+    if (existing && !profile.emailAuthoritative) throw new OAuthError("link");
     const userId =
       existing?.id ??
       (await tx.insert(users).values({ email, name: profile.name?.trim() || email.split("@")[0], emailVerifiedAt: new Date() }).returning({ id: users.id }))[0].id;

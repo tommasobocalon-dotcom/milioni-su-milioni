@@ -15,6 +15,7 @@ describe("toInvoiceRow", () => {
     customer_email: "auri@example.com",
     subtotal: 8900,
     subtotal_excluding_tax: 8900,
+    total_excluding_tax: 3900,
     total: 4758,
     total_taxes: [{ amount: 858 }],
     invoice_pdf: "https://pay.stripe.com/invoice/pdf",
@@ -22,7 +23,8 @@ describe("toInvoiceRow", () => {
     lines: { data: [{ description: "1 × Piano Normal (a €89.00/mese)" }, { description: null }] },
   };
 
-  it("legge importi, IVA, stato, descrizione e PDF", () => {
+  // Primo mese in promo: listino 89 €, sconto 50 €, imponibile 39 € + IVA 8,58 € = 47,58 €.
+  it("legge importi dopo lo sconto, IVA, stato, descrizione e PDF", () => {
     expect(toInvoiceRow(invoice as never)).toEqual({
       id: "in_1",
       number: "KCDOLYA0-0004",
@@ -31,7 +33,7 @@ describe("toInvoiceRow", () => {
       customerId: "cus_1",
       customerName: "auris farm",
       customerEmail: "auri@example.com",
-      subtotalCents: 8900,
+      subtotalCents: 3900,
       taxCents: 858,
       totalCents: 4758,
       description: "1 × Piano Normal (a €89.00/mese)",

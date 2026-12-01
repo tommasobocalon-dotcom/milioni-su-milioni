@@ -75,6 +75,12 @@ export async function sendPasswordResetLink(email: string, audience: Audience = 
   return showDevLinks() ? { devLink: link } : {};
 }
 
+/** Link per scegliere la password, da usare subito (non per email): null se ne sono già partiti troppi. */
+export async function passwordSetupPath(userId: string, audience: Audience = "client"): Promise<string | null> {
+  const token = await issue(userId, "password_reset");
+  return token ? `/accedi/nuova-password?token=${token}${audience === "business" ? "&per=azienda" : ""}` : null;
+}
+
 export async function sendEmailVerificationLink(user: { id: string; email: string; name: string }): Promise<DevLink> {
   const token = await issue(user.id, "email_verify");
   if (!token) return {};

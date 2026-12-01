@@ -84,3 +84,38 @@ test("password dimenticata con un'email non iscritta: stessa risposta, nessun li
   await expect(page.getByText(/tra poco ti arriva un'email/)).toBeVisible();
   await expect(page.getByRole("link", { name: "Apri il link" })).toHaveCount(0);
 });
+
+test("chi registra l'email di un altro non entra quando il vero proprietario conferma", async ({ browser }) => {
+  const email = `preso-${Date.now()}@example.com`;
+
+  // Qualcuno registra l'account con l'email di un altro e una password sua.
+  const intruder = await browser.newPage();
+  await intruder.goto("/accedi");
+  await intruder.getByRole("button", { name: "Crea account" }).click();
+  await intruder.getByLabel(/^Nome e cognome/).fill("Finto Titolare");
+  await intruder.getByRole("textbox", { name: /^Email/ }).fill(email);
+  await intruder.getByLabel(/^Password/).fill("password intruso 1");
+  await intruder.getByLabel(/^Accetto i termini/).check();
+  await intruder.getByRole("button", { name: "Crea il tuo account" }).click();
+  await expect(intruder).toHaveURL(/\/area-cliente$/);
+  await intruder.getByRole("button", { name: "Rimanda il link" }).click();
+  const link = await intruder.getByRole("link", { name: "Aprilo (ambiente di prova)" }).getAttribute("href");
+
+  // Il vero proprietario apre il link dalla sua casella, in un altro browser: sceglie lui la password.
+  const owner = await browser.newPage();
+  await owner.goto(link!);
+  await expect(owner).toHaveURL(/\/accedi\/nuova-password\?token=/);
+  await owner.getByLabel(/^Nuova password/).fill("password del vero 2");
+  await owner.getByRole("button", { name: "Salva e accedi" }).click();
+  await expect(owner).toHaveURL(/\/area-cliente$/);
+
+  // L'intruso è fuori e la sua password non vale più.
+  await intruder.goto("/area-cliente");
+  await expect(intruder).toHaveURL(/\/accedi/);
+  await intruder.context().clearCookies();
+  await intruder.goto("/accedi");
+  await intruder.getByRole("textbox", { name: /^Email/ }).fill(email);
+  await intruder.getByLabel(/^Password/).fill("password intruso 1");
+  await intruder.locator("form").getByRole("button", { name: "Accedi" }).click();
+  await expect(intruder).toHaveURL(/\/accedi/);
+});
