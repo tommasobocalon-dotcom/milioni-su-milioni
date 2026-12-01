@@ -281,9 +281,16 @@ async function ResultsBody({ mode, params, seed }: { mode: "agency" | "pro"; par
               </fieldset>
             )}
 
-            <p id="ordinamento" className="flex gap-2 rounded-md bg-subtle p-3 text-caption text-ink-2">
-              <Info className="size-4 shrink-0" aria-hidden />
-              <span>
+            {/* Chiuso si vede solo la "i"; aperto, la spiegazione dell'ordine (trasparenza P2B: resta anche la pagina dedicata). */}
+            <details id="ordinamento" className="group self-start open:self-stretch">
+              <summary
+                aria-label="Come ordiniamo i risultati"
+                title="Come ordiniamo i risultati"
+                className="inline-flex size-8 cursor-pointer list-none items-center justify-center rounded-full text-ink-2 hover:bg-subtle hover:text-ink group-open:bg-subtle [&::-webkit-details-marker]:hidden"
+              >
+                <Info className="size-5" aria-hidden />
+              </summary>
+              <p className="mt-2 rounded-md bg-subtle p-3 text-caption text-ink-2">
                 Come ordiniamo: mostriamo solo chi lavora nella zona cercata, poi prima le aziende con l&apos;abbonamento a pagamento più alto (Premium,
                 fascia lavanda; Normal, fascia verde; poi gli altri). Chi ha comprato più visibilità sale nel suo gruppo e porta l&apos;etichetta
                 &quot;Sponsorizzato&quot;, come il riquadro grande in cima, che è uno spazio a pagamento delle aziende Premium. Tra aziende dello stesso piano
@@ -291,8 +298,8 @@ async function ResultsBody({ mode, params, seed }: { mode: "agency" | "pro"; par
                 <Link href="/come-ordiniamo-i-risultati" className="font-semibold text-primary underline">
                   Dettagli
                 </Link>
-              </span>
-            </p>
+              </p>
+            </details>
           </aside>
         </div>
 

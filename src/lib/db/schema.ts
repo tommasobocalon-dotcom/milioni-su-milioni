@@ -289,6 +289,22 @@ export const partners = pgTable(
 /** Eventi per le statistiche della scheda: comparsa nei risultati, apertura del profilo, apertura del modulo di contatto. */
 export const profileEventType = pgEnum("profile_event_type", ["impression", "view", "contact_click"]);
 
+/**
+ * Sale casuale del giorno per l'impronta dei visitatori (statistiche delle schede): nuovo ogni giorno italiano, quello
+ * del giorno prima si cancella, così l'impronta di ieri non si può più ricalcolare nemmeno da noi (dato anonimo).
+ */
+export const dailySalts = pgTable("daily_salts", {
+  day: text("day").primaryKey(), // YYYY-MM-DD, giorno italiano
+  salt: text("salt").notNull(),
+  createdAt: createdAt(),
+});
+
+/** Chi ha chiesto di non ricevere più l'email "Com'è andata?" (link in fondo all'email). */
+export const followUpOptOuts = pgTable("follow_up_opt_outs", {
+  email: text("email").primaryKey(),
+  createdAt: createdAt(),
+});
+
 // ponytail: una riga per evento; passare a contatori giornalieri quando il volume lo richiede.
 export const profileEvents = pgTable(
   "profile_events",
@@ -689,6 +705,11 @@ export const supportTickets = pgTable(
      */
     openedFromAccount: boolean("opened_from_account").notNull().default(false),
     assigneeId: uuid("assignee_id").references(() => users.id, { onDelete: "set null" }),
+    /**
+     * Reclamo formale o contestazione legale: si conserva 10 anni invece di 24 mesi dalla chiusura (informativa privacy,
+     * pulizia automatica in src/lib/data/retention.ts). Lo segna il team dal gestionale.
+     */
+    legalHold: boolean("legal_hold").notNull().default(false),
     lastMessageAt: timestamp("last_message_at", { withTimezone: true }).notNull().defaultNow(),
     createdAt: createdAt(),
   },

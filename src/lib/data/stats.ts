@@ -1,11 +1,29 @@
 import "server-only";
-import { and, count, desc, eq, gte, isNotNull, ne, sql } from "drizzle-orm";
+import { randomBytes } from "node:crypto";
+import { and, count, desc, eq, gte, isNotNull, lt, ne, sql } from "drizzle-orm";
 import { db } from "@/lib/db/client";
-import { boosts, leads, municipalities, profileEvents, services } from "@/lib/db/schema";
-import { dayKeys, fillDaily, type StatsPeriod } from "@/lib/domain/stats";
+import { boosts, dailySalts, leads, municipalities, profileEvents, services } from "@/lib/db/schema";
+import { dayKeys, fillDaily, romeDay, type StatsPeriod } from "@/lib/domain/stats";
 import type { BrowserEventType } from "@/lib/domain/track-event";
 
 type ProfileEventType = (typeof profileEvents.$inferInsert)["type"];
+
+let saltCache: { day: string; salt: string } | null = null;
+
+/**
+ * Sale casuale del giorno italiano per l'impronta dei visitatori (visitorKey): uno solo per tutte le istanze del server,
+ * salvato nel database. Il primo uso del giorno lo crea e cancella quelli dei giorni prima: l'impronta di ieri non si
+ * può più ricalcolare, quindi non è un dato personale (informativa privacy, "Statistiche delle schede").
+ */
+export async function visitorSalt(now = new Date()): Promise<string> {
+  const day = romeDay(now);
+  if (saltCache?.day === day) return saltCache.salt;
+  await db.insert(dailySalts).values({ day, salt: randomBytes(32).toString("hex") }).onConflictDoNothing();
+  await db.delete(dailySalts).where(lt(dailySalts.day, day));
+  const [row] = await db.select({ salt: dailySalts.salt }).from(dailySalts).where(eq(dailySalts.day, day));
+  saltCache = { day, salt: row.salt };
+  return row.salt;
+}
 
 // ponytail: conta anche i bot; filtrare per user agent quando le statistiche diventano un criterio di fatturazione.
 export async function recordProfileEvents(partnerIds: string[], type: ProfileEventType) {

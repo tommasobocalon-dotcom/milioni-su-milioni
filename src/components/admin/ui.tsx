@@ -94,6 +94,8 @@ const ACTION_LABEL: Record<string, string> = {
   "support.note": "Nota interna su un ticket",
   "support.assign": "Ticket preso in carico",
   "support.unassign": "Ticket rilasciato",
+  "support.legal_hold": "Ticket da conservare 10 anni (reclamo o contestazione)",
+  "support.legal_hold_off": "Ticket di nuovo con conservazione di 24 mesi",
   "partner.suspend": "Partner sospeso",
   "partner.reactivate": "Partner riattivato",
   "partner.google_linked": "Scheda Google collegata (sistema dismesso)",

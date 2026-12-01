@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalDraft } from "@/components/site/legal-draft";
-import { LEGAL_EMAIL } from "@/lib/domain/legal";
+import { LEGAL_EMAIL, LEGAL_OWNER } from "@/lib/domain/legal";
 
 export const metadata: Metadata = { title: "Informativa privacy", alternates: { canonical: "/privacy" } };
 
@@ -33,10 +33,15 @@ export default function PrivacyPage() {
         [
           "Chi è il titolare del trattamento",
           <>
-            <p>
-              Il titolare del trattamento è il gestore di GecoItalia (gecoitalia.it). La società è in costituzione: ragione sociale, sede e partita IVA saranno
-              indicate qui prima dell&apos;apertura al pubblico.
-            </p>
+            {LEGAL_OWNER ? (
+              <p>
+                Il titolare del trattamento è <strong>{LEGAL_OWNER.name}</strong>, codice fiscale {LEGAL_OWNER.taxCode}, con domicilio in {LEGAL_OWNER.address},
+                che gestisce GecoItalia (gecoitalia.it) in attesa della costituzione della società. Quando la società sarà iscritta al Registro delle Imprese,
+                il titolare diventerà la società e qui troverai ragione sociale, sede legale, partita IVA e PEC.
+              </p>
+            ) : (
+              <p className="rounded-md bg-error-soft p-3 font-semibold text-error">[Dati del titolare da completare prima di aprire il sito al pubblico]</p>
+            )}
             <p>Per qualsiasi domanda sui tuoi dati, o per esercitare i tuoi diritti, scrivi a {mail}. Non abbiamo nominato un responsabile della protezione dei dati (DPO).</p>
           </>,
         ],
@@ -49,7 +54,9 @@ export default function PrivacyPage() {
                 <strong>Se invii una richiesta di contatto</strong>: nome, email, telefono, comune del lavoro, tipo di lavoro, risposte alle domande del modulo,
                 descrizione, tempi, fascia oraria in cui preferisci essere richiamato, le tue scelte sui consensi. Per confermare la richiesta ti mandiamo un codice via
                 email: lo salviamo solo in forma cifrata e scade dopo 10 minuti. Se rispondi all&apos;email &laquo;Com&apos;è andata?&raquo; salviamo anche se
-                l&apos;azienda ti ha richiamato.
+                l&apos;azienda ti ha richiamato. Ti chiediamo di non inserire nella descrizione del lavoro informazioni sensibili o relative alla salute
+                (per esempio patologie o disabilità). Se decidi comunque di inserirle perché necessarie al tipo di intervento richiesto, ci autorizzi
+                esplicitamente a trasmetterle all&apos;azienda che hai scelto, solo per permetterle di formulare il preventivo.
               </li>
               <li>
                 <strong>Se crei un account</strong>: nome, email e password. La password la salviamo solo in forma cifrata (hash): nessuno, nemmeno noi, può
@@ -73,7 +80,9 @@ export default function PrivacyPage() {
               </li>
               <li>
                 <strong>Statistiche delle schede</strong>: contiamo le visite e le aperture del modulo di contatto di ogni scheda una volta al giorno per visitatore.
-                Per farlo usiamo un&apos;impronta cifrata dell&apos;indirizzo IP che cambia ogni giorno: non ci permette di sapere chi sei.
+                Per farlo usiamo un&apos;impronta cifrata dell&apos;indirizzo IP calcolata con un codice casuale che cambia ogni giorno e viene cancellato il
+                giorno dopo, insieme alle impronte: da quel momento non è più possibile, nemmeno per noi, risalire all&apos;indirizzo o riconoscere lo stesso
+                visitatore in giorni diversi.
               </li>
             </ul>
             <p>
@@ -100,8 +109,9 @@ export default function PrivacyPage() {
               un&apos;altra azienda: legittimo interesse nostro e di chi cerca (art. 6.1.f).
             </li>
             <li>
-              <strong>Un&apos;email dopo qualche giorno per chiederti com&apos;è andata</strong> e, se nessuno ti ha richiamato, proporti altre aziende vicine: nostro
-              legittimo interesse a controllare che il servizio funzioni (art. 6.1.f). È una sola email per richiesta e puoi opporti scrivendoci.
+              <strong>Un&apos;email dopo qualche giorno per chiederti se hai ricevuto risposta dall&apos;azienda contattata</strong> e verificare che il servizio
+              funzioni correttamente: nostro legittimo interesse a monitorare la qualità della piattaforma (art. 6.1.f). È una sola email per richiesta e puoi
+              opporti in qualsiasi momento tramite il link presente nell&apos;email o scrivendoci.
             </li>
             <li>
               <strong>Sicurezza, antispam, limite ai tentativi, registro delle attività e copie di sicurezza</strong>: nostro legittimo interesse a proteggere il
@@ -131,6 +141,11 @@ export default function PrivacyPage() {
               <li>
                 <strong>A chiunque visiti il sito</strong>, solo per le aziende: i dati che l&apos;azienda pubblica sulla scheda (nome, sede, contatti, foto, lavori,
                 prezzi indicativi).
+              </li>
+              <li>
+                <strong>Dati di titolari, referenti e collaboratori delle aziende</strong>: chi registra un&apos;azienda garantisce di avere l&apos;autorizzazione a
+                fornirci eventuali dati personali di titolari, referenti o collaboratori, e di averli informati (vedi anche i{" "}
+                <Link href="/termini">Termini</Link>).
               </li>
               <li>
                 <strong>Ai fornitori che ci aiutano a far funzionare il sito</strong>, che trattano i dati per nostro conto e secondo le nostre istruzioni (art. 28
@@ -173,14 +188,19 @@ export default function PrivacyPage() {
               <li>Dati delle aziende: per tutta la durata del rapporto. Dati di fatturazione e pagamenti: 10 anni, come chiede la legge (art. 2220 del Codice civile).</li>
               <li>Consenso alle comunicazioni promozionali: finché non lo togli.</li>
               <li>Richiesta di avviso per la tua zona: finché non ti avvisiamo o non ci chiedi di cancellarla.</li>
+              <li>
+                Richieste di contatto: 24 mesi dall&apos;invio, per gestire eventuali contestazioni e permetterti di consultare lo storico; trascorso questo termine i
+                dati vengono anonimizzati.
+              </li>
+              <li>
+                Messaggi all&apos;assistenza: 24 mesi dalla chiusura della richiesta (o fino a 10 anni in caso di reclami formali o contestazioni legali).
+              </li>
+              <li>Registro di sicurezza e log tecnici (indirizzi IP, accessi e tentativi falliti): 6 mesi dalla registrazione, poi cancellati automaticamente.</li>
+              <li>Chi ha chiesto di non ricevere più l&apos;email &laquo;Com&apos;è andata?&raquo;: conserviamo solo l&apos;indirizzo email, per rispettare la scelta.</li>
               <li>Copie di sicurezza del database: al massimo 90 giorni.</li>
               <li>Cookie: per la durata indicata nella sezione Cookie.</li>
             </ul>
-            <p>
-              Per le richieste di contatto, i messaggi all&apos;assistenza e il registro di sicurezza stiamo definendo un tempo massimo di conservazione, che
-              indicheremo qui prima dell&apos;apertura al pubblico. Fino ad allora li conserviamo per il tempo necessario a dare il servizio e a gestire eventuali
-              contestazioni, e li cancelliamo prima se ce lo chiedi, salvo obblighi di legge.
-            </p>
+            <p>Puoi chiederci di cancellare i tuoi dati prima di questi termini, salvo quelli che la legge ci obbliga a tenere.</p>
           </>,
         ],
         [
@@ -195,6 +215,10 @@ export default function PrivacyPage() {
               <strong>Cookie di misurazione delle pubblicità</strong>, solo se li accetti: Google Ads (_gcl_au e simili) e pixel di Meta (_fbp). Ci dicono quali nostre
               pubblicità hanno portato a una richiesta o a un&apos;iscrizione e permettono di mostrarti le nostre pubblicità su altri siti. Se rifiuti non li usiamo,
               e il sito funziona lo stesso.
+            </p>
+            <p>
+              <strong>Cloudflare Turnstile</strong>, il controllo antispam dei moduli, non usa cookie di profilazione: fa solo le verifiche tecniche
+              strettamente necessarie alla sicurezza del sito, quindi non richiede il tuo consenso.
             </p>
             <p>Quando questi cookie sono attivi, in fondo a ogni pagina trovi &laquo;Preferenze cookie&raquo; per cambiare scelta quando vuoi.</p>
           </>,

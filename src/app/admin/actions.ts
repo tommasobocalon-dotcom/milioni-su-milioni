@@ -103,6 +103,20 @@ export async function setTicketStatusAction(ticketId: string, formData: FormData
   refreshTicket(t.number);
 }
 
+/** Reclamo o contestazione: il ticket si conserva 10 anni invece di 24 mesi (src/lib/data/retention.ts). */
+export async function toggleTicketLegalHoldAction(ticketId: string) {
+  const admin = await requireAdmin();
+  if (!Id.safeParse(ticketId).success) return;
+  const [t] = await db
+    .update(supportTickets)
+    .set({ legalHold: sql`not ${supportTickets.legalHold}` })
+    .where(eq(supportTickets.id, ticketId))
+    .returning({ number: supportTickets.number, legalHold: supportTickets.legalHold });
+  if (!t) return;
+  await db.insert(auditLogs).values({ actor: admin.email, action: t.legalHold ? "support.legal_hold" : "support.legal_hold_off", entity: "support_ticket", entityId: ticketId });
+  refreshTicket(t.number);
+}
+
 /** Prende in carico il ticket (o lo rilascia se era già suo), in un solo aggiornamento: due clic insieme non si pestano. */
 export async function toggleTicketAssigneeAction(ticketId: string) {
   const admin = await requireAdmin();

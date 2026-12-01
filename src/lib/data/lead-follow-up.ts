@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, gt, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db/client";
-import { leads, municipalities, partners } from "@/lib/db/schema";
+import { followUpOptOuts, leads, municipalities, partners } from "@/lib/db/schema";
 import { sendEmail } from "@/lib/notify";
 import { logError } from "@/lib/domain/log";
 import { aLuogo } from "@/lib/domain/format";
@@ -31,6 +31,8 @@ export async function sendFollowUps(now = new Date()): Promise<number> {
         lte(leads.deliveredAt, new Date(now.getTime() - AFTER_DAYS * DAY)),
         gt(leads.deliveredAt, new Date(now.getTime() - UNTIL_DAYS * DAY)),
         or(isNull(leads.reportStatus), ne(leads.reportStatus, "accepted")),
+        // Chi ha chiesto di non riceverla più (link in fondo all'email).
+        sql`not exists (select 1 from ${followUpOptOuts} where ${followUpOptOuts.email} = ${leads.clientEmail})`,
       ),
     )
     .returning({ id: leads.id });
@@ -61,8 +63,10 @@ export async function sendFollowUps(now = new Date()): Promise<number> {
         [
           `Ciao ${r.name},`,
           `qualche giorno fa hai chiesto a ${r.partnerName} di ricontattarti per "${r.requestType}" ${aLuogo(r.municipality)}.`,
-          `Ti ha richiamato? Diccelo con un clic: ${appUrl}/richiesta/com-e-andata/${r.token}`,
-          "Se nessuno si è fatto sentire, nella stessa pagina trovi altre aziende della tua zona a cui chiedere.",
+          // Solo verifica del servizio (legittimo interesse, informativa privacy): niente proposte di altre aziende.
+          `Hai ricevuto risposta dall'azienda? Aiutaci a verificare che il servizio funzioni, basta un clic: ${appUrl}/richiesta/com-e-andata/${r.token}`,
+          "È l'unica email che ti mandiamo per questa richiesta.",
+          `Non vuoi ricevere più email come questa? ${appUrl}/richiesta/com-e-andata/${r.token}#non-scrivermi`,
         ].join("\n\n"),
       );
       sent++;
@@ -72,6 +76,29 @@ export async function sendFollowUps(now = new Date()): Promise<number> {
     }
   }
   return sent;
+}
+
+/** "Non scrivermi più": l'email della richiesta non riceve più l'email "Com'è andata?". false se il codice non vale. */
+export async function optOutFollowUps(token: string): Promise<boolean> {
+  if (!isFollowUpToken(token)) return false;
+  const rows = await db.execute<{ email: string }>(sql`
+    insert into ${followUpOptOuts} (email)
+    select ${leads.clientEmail} from ${leads} where ${leads.followUpToken} = ${token} and ${leads.clientEmail} <> ''
+    on conflict do nothing
+    returning email`);
+  return rows.length > 0 || (await isOptedOut(token));
+}
+
+/** L'email della richiesta con questo codice ha già chiesto di non ricevere più l'email "Com'è andata?". */
+export async function isOptedOut(token: string): Promise<boolean> {
+  if (!isFollowUpToken(token)) return false;
+  const [row] = await db
+    .select({ email: followUpOptOuts.email })
+    .from(followUpOptOuts)
+    .innerJoin(leads, eq(leads.clientEmail, followUpOptOuts.email))
+    .where(eq(leads.followUpToken, token))
+    .limit(1);
+  return !!row;
 }
 
 /** Il codice del link "Com'è andata?": 64 caratteri esadecimali. */

@@ -75,6 +75,19 @@ describe.skipIf(!UP)("email \"Com'è andata?\"", () => {
     expect(sent).not.toContain(dueToken);
   });
 
+  it("chi ha chiesto di non ricevere più l'email non la riceve", async () => {
+    const token = "d4".repeat(32);
+    const email = `non-scrivermi-${Date.now()}@example.com`;
+    await deliveredLead(5, { follow_up_token: token, client_email: email });
+    const due = await deliveredLead(4, { client_email: email });
+    expect(await followUp.optOutFollowUps(token)).toBe(true);
+    expect(await followUp.isOptedOut(token)).toBe(true);
+    sent.length = 0;
+    await followUp.sendFollowUps(now);
+    expect(await tokenOf(due)).toBeNull();
+    await owner`delete from follow_up_opt_outs where email = ${email}`;
+  });
+
   it("salva la risposta del cliente solo sulle richieste consegnate", async () => {
     const token = "a1".repeat(32);
     const id = await deliveredLead(4, { follow_up_token: token });

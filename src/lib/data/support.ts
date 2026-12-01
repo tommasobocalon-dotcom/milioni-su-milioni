@@ -68,6 +68,7 @@ export async function getTicketAdmin(number: number) {
       requesterEmail: supportTickets.requesterEmail,
       userId: supportTickets.userId,
       assigneeId: supportTickets.assigneeId,
+      legalHold: supportTickets.legalHold,
       createdAt: supportTickets.createdAt,
       partnerId: partners.id,
       partnerName: partners.displayName,

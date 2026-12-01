@@ -4,13 +4,13 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { eq } from "drizzle-orm";
-import { isFollowUpToken } from "@/lib/data/lead-follow-up";
+import { isFollowUpToken, isOptedOut } from "@/lib/data/lead-follow-up";
 import { PartnerCard } from "@/components/site/partner-card";
 import { Button } from "@/components/ui/button";
 import { alternativesTo } from "@/lib/data/search";
 import { db } from "@/lib/db/client";
 import { categories, leads, municipalities, partners } from "@/lib/db/schema";
-import { answer } from "./actions";
+import { answer, stopFollowUps } from "./actions";
 import { aLuogo } from "@/lib/domain/format";
 
 export const metadata: Metadata = { title: "Com'è andata?", robots: { index: false } };
@@ -28,6 +28,37 @@ export default function FollowUpPage({ params }: PageProps<"/richiesta/com-e-and
 }
 
 async function FollowUp({ id }: { id: string }) {
+  return (
+    <div className="flex flex-col gap-12">
+      <Answer id={id} />
+      <OptOut id={id} />
+    </div>
+  );
+}
+
+/** Link "Non vuoi ricevere più email come questa?" in fondo all'email: opposizione al legittimo interesse (privacy). */
+async function OptOut({ id }: { id: string }) {
+  if (!isFollowUpToken(id)) return null;
+  const done = await isOptedOut(id);
+  return (
+    <section id="non-scrivermi" className="mx-auto flex max-w-xl scroll-mt-24 flex-col items-center gap-3 border-t border-line pt-8 text-center text-body-s text-ink-2">
+      {done ? (
+        <p role="status">Fatto: non ti manderemo più email come questa.</p>
+      ) : (
+        <>
+          <p>Ti abbiamo scritto per sapere se l&apos;azienda ti ha risposto. Se non vuoi ricevere più email come questa:</p>
+          <form action={stopFollowUps.bind(null, id)}>
+            <Button type="submit" variant="secondary">
+              Non scrivermi più
+            </Button>
+          </form>
+        </>
+      )}
+    </section>
+  );
+}
+
+async function Answer({ id }: { id: string }) {
   // Il segmento [id] porta il codice segreto del link, non l'id della richiesta (che l'azienda conosce).
   if (!isFollowUpToken(id)) notFound();
   // Solo dati non personali, come nella pagina di conferma: l'indirizzo arriva per email al cliente.

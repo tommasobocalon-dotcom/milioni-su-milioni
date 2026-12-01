@@ -17,9 +17,9 @@ export function parseTrackEvent(body: unknown): { partnerId: string; type: Brows
 }
 
 /**
- * Impronta del visitatore per contare una visita sola al giorno per azienda: HMAC dell'IP con il giorno italiano e una
- * chiave segreta. Non contiene l'IP, non si può invertire senza la chiave e cambia ogni giorno, quindi non permette di
- * seguire la stessa persona tra un giorno e l'altro.
+ * Impronta del visitatore per contare una visita sola al giorno per azienda: HMAC dell'IP con il giorno italiano e il
+ * sale casuale del giorno (visitorSalt). Non contiene l'IP e, cancellato il sale a fine giorno, non si può più
+ * ricalcolare né collegare tra un giorno e l'altro.
  */
 export function visitorKey(ip: string, now: Date, secret: string): string {
   return createHmac("sha256", secret).update(`${romeDay(now)}|${ip}`).digest("base64url").slice(0, 22);

@@ -5,7 +5,7 @@ import { LegalDraft } from "@/components/site/legal-draft";
 import { TRIAL_DAYS } from "@/lib/domain/billing";
 import { FREE_LEADS } from "@/lib/domain/free-plan";
 import { REPORT_REASONS, REPORT_WINDOW_HOURS } from "@/lib/domain/lead-rules";
-import { LEGAL_EMAIL } from "@/lib/domain/legal";
+import { LEGAL_EMAIL, LEGAL_OWNER } from "@/lib/domain/legal";
 
 export const metadata: Metadata = { title: "Termini e condizioni", alternates: { canonical: "/termini" } };
 
@@ -38,8 +38,15 @@ export default function TermsPage() {
           "Chi gestisce il sito e quando valgono questi termini",
           <>
             <p>
-              GecoItalia (gecoitalia.it) è gestito da una società in costituzione: ragione sociale, sede e partita IVA saranno indicate qui prima dell&apos;apertura al
-              pubblico. Per contattarci: {mail} oppure la pagina <Link href="/assistenza">Assistenza</Link>.
+              {LEGAL_OWNER ? (
+                <>
+                  GecoItalia (gecoitalia.it) è gestito da {LEGAL_OWNER.name}, codice fiscale {LEGAL_OWNER.taxCode}, con domicilio in {LEGAL_OWNER.address}, in
+                  attesa della costituzione della società, i cui dati saranno indicati qui appena iscritta al Registro delle Imprese.
+                </>
+              ) : (
+                <strong className="text-error">[Dati del gestore da completare prima di aprire il sito al pubblico]</strong>
+              )}{" "}
+              Per contattarci: {mail} oppure la pagina <Link href="/assistenza">Assistenza</Link>.
             </p>
             <p>
               Questi termini valgono per chiunque usi il sito. Per creare un account, inviare una richiesta di contatto o registrare un&apos;azienda bisogna accettarli,
@@ -135,6 +142,10 @@ export default function TermsPage() {
               <li>avere e mantenere le abilitazioni, iscrizioni, licenze e assicurazioni richieste per la sua attività, e rispettare le leggi che la riguardano;</li>
               <li>pubblicare solo informazioni vere: servizi, zone, prezzi indicativi aggiornati, foto di lavori suoi;</li>
               <li>pubblicare solo contenuti di cui ha i diritti, senza dati personali di altri senza il loro permesso;</li>
+              <li>
+                fornire dati personali di titolari, referenti, dipendenti o collaboratori (per esempio email e telefoni nominativi) solo se è autorizzata a farlo
+                e dopo averli informati, come richiesto dalla normativa privacy: l&apos;azienda ne garantisce la correttezza a GecoItalia;
+              </li>
               <li>
                 usare i dati dei clienti che riceve <strong>solo per rispondere alla loro richiesta</strong>: niente pubblicità senza un loro consenso, niente cessione ad
                 altri. Per questi dati l&apos;azienda è titolare autonoma del trattamento e risponde lei del rispetto della normativa privacy;

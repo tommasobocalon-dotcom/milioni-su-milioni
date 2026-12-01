@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { connection } from "next/server";
-import { addTicketNoteAction, replyTicketAction, setTicketStatusAction, toggleTicketAssigneeAction } from "@/app/admin/actions";
+import { addTicketNoteAction, replyTicketAction, setTicketStatusAction, toggleTicketAssigneeAction, toggleTicketLegalHoldAction } from "@/app/admin/actions";
 import { AdminPageHeader, AdminSkeleton, dateTime, Panel, TicketStatusPill } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/field";
@@ -151,6 +151,17 @@ async function Ticket({ number: raw }: { number: string }) {
                 <p className="text-body-s">{t.assigneeName ? `In carico a ${t.assigneeName}` : "Non ancora in carico a nessuno"}</p>
                 <Button type="submit" size="s" variant="ghost" className="self-start">
                   {mine ? "Rilascia" : "Prendi in carico"}
+                </Button>
+              </form>
+              {/* Informativa privacy: i ticket chiusi si cancellano dopo 24 mesi, i reclami e le contestazioni dopo 10 anni. */}
+              <form action={toggleTicketLegalHoldAction.bind(null, t.id)} className="flex flex-col gap-2 border-t border-line pt-4">
+                <p className="text-body-s">
+                  {t.legalHold
+                    ? "Reclamo o contestazione: si conserva 10 anni dalla chiusura."
+                    : "Si cancella 24 mesi dopo la chiusura. Se è un reclamo formale o una contestazione, conservalo 10 anni."}
+                </p>
+                <Button type="submit" size="s" variant="ghost" className="self-start">
+                  {t.legalHold ? "Togli la conservazione di 10 anni" : "Conserva 10 anni"}
                 </Button>
               </form>
             </div>

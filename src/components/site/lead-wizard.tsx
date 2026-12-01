@@ -223,7 +223,7 @@ export function LeadWizard({ ctx, places, initialServiceSlug }: Props) {
           <Field
             label="Descrivi il lavoro"
             htmlFor="description"
-            help="Più dettagli dai, più preciso sarà il primo contatto. Niente dati sensibili."
+            help="Più dettagli dai, più preciso sarà il primo contatto. Non scrivere informazioni sulla salute (malattie, disabilità…): se servono per il lavoro, le passiamo solo all’azienda che scegli."
             className="sm:col-span-2"
           >
             <Textarea id="description" maxLength={2000} value={description} onChange={(e) => setDescription(e.target.value)} />

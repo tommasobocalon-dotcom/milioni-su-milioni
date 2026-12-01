@@ -1,13 +1,7 @@
-import { createHash } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
-import { recordBrowserEvent } from "@/lib/data/stats";
-import { databaseUrl } from "@/lib/db/url";
+import { recordBrowserEvent, visitorSalt } from "@/lib/data/stats";
 import { clientIp } from "@/lib/security/ip-limit";
 import { parseTrackEvent, visitorKey } from "@/lib/domain/track-event";
-
-// Chiave dell'impronta dei visitatori: derivata dalla stringa del database (contiene la password), che c'è sempre sul
-// server e non esce mai. Se la password cambia, cambia solo l'impronta: al massimo una visita in più quel giorno.
-const VISITOR_SECRET = createHash("sha256").update(`geco-visite|${databaseUrl()}`).digest("hex");
 
 /**
  * Visite del profilo e aperture del modulo di contatto, mandate dal browser (TrackEvent) dopo il caricamento.
@@ -18,7 +12,9 @@ const VISITOR_SECRET = createHash("sha256").update(`geco-visite|${databaseUrl()}
 export async function POST(request: NextRequest) {
   const event = parseTrackEvent(await request.json().catch(() => null));
   if (event) {
-    const visitor = visitorKey(await clientIp(), new Date(), VISITOR_SECRET);
+    // Chiave: il sale casuale di oggi, cancellato domani (visitorSalt): l'impronta non si può più ricalcolare.
+    const now = new Date();
+    const visitor = visitorKey(await clientIp(), now, await visitorSalt(now));
     await recordBrowserEvent(event.partnerId, event.type, visitor).catch(() => {});
   }
   return new NextResponse(null, { status: 204 });
