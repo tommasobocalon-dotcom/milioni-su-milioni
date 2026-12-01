@@ -9,10 +9,11 @@ export function isImpossiblePath(pathname: string): boolean {
   const segments = pathname.split("/").filter(Boolean);
   if (segments.length < 2) return false;
   const last = segments.length - 1;
-  // Le nostre pagine hanno solo segmenti minuscoli, senza punti, che non iniziano con "_" o "~". Il punto va bene solo
+  // Le nostre pagine hanno solo segmenti minuscoli, senza punti né "~" (copie di backup tipo /accedi/azienda~, che
+  // wapiti prova) e che non iniziano con "_". Il punto va bene solo
   // nell'ultimo segmento dei file di public/ (es. /gestionale/manifest.webmanifest), non per .php, .dll e simili.
   return segments.some(
-    (s, i) => (s.includes(".") && !(i === last && PUBLIC_FILE.test(s))) || s.startsWith("_") || s.startsWith("~") || s !== s.toLowerCase(),
+    (s, i) => (s.includes(".") && !(i === last && PUBLIC_FILE.test(s))) || s.startsWith("_") || s.includes("~") || s !== s.toLowerCase(),
   );
 }
 
