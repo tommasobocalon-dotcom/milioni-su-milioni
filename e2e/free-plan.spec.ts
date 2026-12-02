@@ -89,7 +89,9 @@ test("un'azienda parte gratis e alla 3ª richiesta sparisce dai risultati con l'
   const code = await client.getByText(/Il codice è/).locator("strong").innerText();
   await client.getByLabel("Codice ricevuto via email").fill(code);
   await client.getByRole("button", { name: "Conferma la richiesta" }).click();
-  await expect(client.getByRole("heading", { name: "Richiesta inviata!" })).toBeVisible();
+  // La 3ª chiude il gratuito e svuota la cache del catalogo (updateTag): con `next dev` sotto carico (CI, Supabase in
+  // Docker) la risposta supera i 5 secondi di default. Stesso margine di admin.spec.ts.
+  await expect(client.getByRole("heading", { name: "Richiesta inviata!" })).toBeVisible({ timeout: 15_000 });
   await client.close();
 
   // Il gratuito è finito: scheda fuori dai risultati, Area Partner ferma sull'abbonamento con l'avviso.
