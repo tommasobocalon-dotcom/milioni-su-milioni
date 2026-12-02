@@ -1,7 +1,7 @@
 /** Svuota il database locale e lo ricrea: migrazioni + dati di esempio. Solo sviluppo. */
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { databaseUrl } from "../src/lib/db/url";
-import { connect, E2E_DATABASE, ensureDatabase } from "./db-connection";
+import { connect, E2E_DATABASE_PORT, ensureDatabase } from "./db-connection";
 import { seed } from "./seed";
 
 async function main() {
@@ -10,8 +10,8 @@ async function main() {
     throw new Error("db:reset si usa solo sul database locale");
   }
   // Dai test end-to-end si azzera solo il loro database, mai quello su cui si prova l'app a mano.
-  if (process.env.E2E === "1" && new URL(databaseUrl()).pathname !== `/${E2E_DATABASE}`) {
-    throw new Error(`i test end-to-end possono azzerare solo il database ${E2E_DATABASE}`);
+  if (process.env.E2E === "1" && new URL(databaseUrl()).port !== E2E_DATABASE_PORT) {
+    throw new Error(`i test end-to-end possono azzerare solo il loro Supabase in locale (porta ${E2E_DATABASE_PORT})`);
   }
   await ensureDatabase();
   const { sql, db } = connect();

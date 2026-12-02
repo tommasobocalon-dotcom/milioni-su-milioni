@@ -6,7 +6,7 @@
     "predev": "node scripts/copy-maplibre-worker.mjs",
     "dev": "concurrently -k -n db,web -c green,blue \"npm:db:server\" \"npm:dev:web\"",
     "dev:web": "next dev",
-    "db:server": "tsx scripts/db-server.ts",
+    "db:server": "tsx scripts/db-supabase.ts",
     "prebuild": "node scripts/copy-maplibre-worker.mjs",
     "build": "next build",
     "start": "next start",

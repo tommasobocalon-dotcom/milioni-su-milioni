@@ -5,10 +5,8 @@
  */
 import { existsSync } from "node:fs";
 import { connect as tcpConnect } from "node:net";
-import { migrate } from "drizzle-orm/postgres-js/migrator";
 import EmbeddedPostgres from "embedded-postgres";
-import { connect, ensureDatabase } from "./db-connection";
-import { seed } from "./seed";
+import { prepareDatabase } from "./db-prepare";
 
 /** Riga che scripts/pentest-server.ts aspetta prima della build: migrazioni e dati di esempio sono finiti. */
 const DATABASE_READY = "[db] database pronto";
@@ -21,22 +19,6 @@ const portInUse = (port: number) =>
     });
     socket.on("error", () => resolve(false));
   });
-
-/**
- * Primo avvio: crea il database di DATABASE_URL (es. quello dei test), le tabelle e i dati di esempio,
- * così `npm run dev` basta da solo. Poi applica sempre le migrazioni nuove.
- */
-async function prepareDatabase() {
-  await ensureDatabase();
-  const { sql, db } = connect();
-  const [{ exists }] = await sql<{ exists: boolean }[]>`select to_regclass('public.partners') is not null as exists`;
-  await migrate(db, { migrationsFolder: "drizzle" });
-  if (!exists) {
-    await seed(db);
-    console.log("[db] tabelle create e dati di esempio caricati");
-  }
-  await sql.end();
-}
 
 async function main() {
   const databaseDir = process.env.PG_DATA_DIR ?? ".data/postgres";

@@ -37,7 +37,7 @@ describe.skipIf(!RUN)("Stripe sandbox: abbonamento, discesa programmata e cambio
   beforeAll(async () => {
     // Mai sul conto vero né sul database di sviluppo o di produzione.
     if (!KEY.startsWith("sk_test_")) throw new Error("serve una chiave Stripe di test (sk_test_)");
-    process.env.DATABASE_URL = "postgres://postgres:postgres@127.0.0.1:54329/geco_e2e";
+    process.env.DATABASE_URL = "postgres://postgres:postgres@127.0.0.1:54332/postgres";
     billing = await import("./stripe");
     sql = (await import("postgres")).default(process.env.DATABASE_URL, { max: 1, onnotice: () => {} });
 

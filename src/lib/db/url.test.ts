@@ -3,7 +3,7 @@ import { databaseSsl, databaseUrl } from "./url";
 
 describe("databaseUrl", () => {
   it("senza variabili usa il database locale di npm run dev", () => {
-    expect(databaseUrl({})).toBe("postgres://postgres:postgres@127.0.0.1:54329/postgres");
+    expect(databaseUrl({})).toBe("postgresql://postgres:postgres@127.0.0.1:54322/postgres");
   });
 
   it("DATABASE_URL ha la precedenza", () => {

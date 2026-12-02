@@ -7,11 +7,11 @@ export const E2E_STRIPE_WEBHOOK_SECRET = "whsec_e2e_solo_test_locale";
 export const E2E_INBOUND_EMAIL_TOKEN = "e2e-token-email-solo-test-locale";
 
 /**
- * I test girano su un server e un database tutti loro (porta 3100, database geco_e2e), accanto a
+ * I test girano su un server e un Supabase in locale tutti loro (porta 3100, Supabase in supabase-e2e/, porte 5433x), accanto a
  * `npm run dev` sulla 3000: l'azzeramento dei dati prima di ogni giro non tocca mai quello che si prova a mano.
  */
 export const E2E_PORT = 3100;
-export const E2E_DATABASE_URL = "postgres://postgres:postgres@127.0.0.1:54329/geco_e2e";
+export const E2E_DATABASE_URL = "postgres://postgres:postgres@127.0.0.1:54332/postgres";
 
 /** ID finti di Google Ads e Meta: fanno comparire il banner dei cookie; gli script veri li blocca e2e/consent.spec.ts. */
 export const E2E_GOOGLE_ADS_ID = "AW-000000000";
@@ -46,6 +46,7 @@ export default defineConfig({
     reuseExistingServer: true,
     env: {
       DATABASE_URL: E2E_DATABASE_URL,
+      SUPABASE_WORKDIR: "supabase-e2e",
       // I link assoluti (email, Stripe, Google/Apple) devono tornare al server dei test, non a quello sulla 3000.
       APP_URL: `http://localhost:${E2E_PORT}`,
       NEXT_DIST_DIR: ".next-e2e",

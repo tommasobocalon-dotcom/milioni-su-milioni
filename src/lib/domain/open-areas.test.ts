@@ -14,7 +14,7 @@ describe("isProvinceOpen", () => {
 
 // La migrazione 0038 apre solo Treviso, come la costante di prima. Serve il database di `npm run dev`; senza, si salta.
 const postgres = (await import("postgres")).default;
-const owner = postgres("postgres://postgres:postgres@127.0.0.1:54329/geco_e2e", { max: 1, onnotice: () => {}, connect_timeout: 2 });
+const owner = postgres("postgres://postgres:postgres@127.0.0.1:54332/postgres", { max: 1, onnotice: () => {}, connect_timeout: 2 });
 const UP = await owner`select 1`.then(
   () => true,
   () => false,

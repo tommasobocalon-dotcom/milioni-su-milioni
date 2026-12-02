@@ -1,4 +1,5 @@
-const LOCAL = "postgres://postgres:postgres@127.0.0.1:54329/postgres";
+// Supabase in locale per lo sviluppo (scripts/db-supabase.ts, porte 5432x).
+const LOCAL = "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
 
 /**
  * Stringa di connessione: DATABASE_URL, altrimenti POSTGRES_URL creata su Vercel dall'integrazione

@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-const URL_E2E = "postgres://postgres:postgres@127.0.0.1:54329/geco_e2e";
+const URL_E2E = "postgres://postgres:postgres@127.0.0.1:54332/postgres";
 const postgres = (await import("postgres")).default;
 const owner = postgres(URL_E2E, { max: 1, onnotice: () => {}, connect_timeout: 2 });
 const UP = await owner`select 1 from support_tickets where legal_hold limit 1`.then(

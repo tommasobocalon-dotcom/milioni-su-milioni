@@ -4,7 +4,8 @@ import * as schema from "../src/lib/db/schema";
 import { databaseUrl } from "../src/lib/db/url";
 
 /** Database dei test end-to-end: separato da quello di `npm run dev`, che i test non toccano mai. */
-export const E2E_DATABASE = "geco_e2e";
+/** Supabase in locale dei test e2e (supabase-e2e/, porte 5433x): separato da quello di sviluppo. */
+export const E2E_DATABASE_PORT = "54332";
 
 /** Connessione per gli script da terminale (migrazioni, seed). */
 export function connect() {
