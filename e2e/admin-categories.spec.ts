@@ -7,6 +7,8 @@ import { expect, test, type Page } from "@playwright/test";
 
 async function loginAdmin(page: Page) {
   await page.goto("/admin/accedi");
+  // In next dev la prima apertura compila e ricarica la pagina: si scrive solo a pagina ferma, o il campo si svuota.
+  await page.waitForLoadState("networkidle");
   await page.getByRole("textbox", { name: /^Email/ }).fill("admin@gecoitalia.it");
   await page.getByLabel(/^Password/).fill("geco-demo-2026");
   await page.getByRole("button", { name: "Entra nel gestionale" }).click();

@@ -5,6 +5,7 @@ import * as s from "../src/lib/db/schema";
 import { slugify } from "../src/lib/domain/format";
 import { ADMIN_DEMO_ACCOUNT, DEMO_ACCOUNT } from "../src/lib/auth/demo";
 import { hashPassword } from "../src/lib/domain/password";
+import { ensureAuthUsers } from "../src/lib/supabase/admin";
 
 import {
   CATEGORIES,
@@ -373,4 +374,19 @@ export async function seed(db: Db) {
       messages.map((m) => ({ ticketId: ticket.id, kind: m.kind, authorName: m.author, authorUserId: m.authorUserId, body: m.body, createdAt: new Date(now.getTime() - m.hoursAgo * HOUR) })),
     );
   }
+
+  await seedAuthAccounts();
+}
+
+/**
+ * Gli account di esempio anche in Supabase Auth, con lo stesso id (PIANO-SUPABASE-AUTH.md, fase 2). Si può ripetere:
+ * db-prepare la chiama a ogni avvio, così anche un database già caricato li riceve. Senza Supabase (server di prova di
+ * Kali) non fa niente.
+ */
+export async function seedAuthAccounts() {
+  const auth = await ensureAuthUsers([
+    { id: sid("user:admin"), email: ADMIN_DEMO_ACCOUNT.email, name: "Team geco", password: ADMIN_DEMO_ACCOUNT.password, emailConfirmed: true },
+    { id: sid("user:mario@rossiimpianti.it"), email: DEMO_ACCOUNT.email, name: "Mario Rossi", password: DEMO_ACCOUNT.password, emailConfirmed: true },
+  ]);
+  if (auth) console.log(`[db] ${auth} account di esempio creati anche in Supabase Auth`);
 }

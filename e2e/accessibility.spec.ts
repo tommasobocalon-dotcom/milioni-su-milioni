@@ -19,6 +19,8 @@ async function expectAccessible(page: Page, path: string) {
 
 async function login(page: Page, area: "azienda" | "admin", email: string) {
   await page.goto(area === "admin" ? "/admin/accedi" : "/accedi/azienda");
+  // In next dev la prima apertura compila e ricarica la pagina: si scrive solo a pagina ferma, o il campo si svuota.
+  await page.waitForLoadState("networkidle");
   await page.getByRole("textbox", { name: /^Email/ }).fill(email);
   await page.getByLabel(/^Password/).fill("geco-demo-2026");
   await page.locator("form").getByRole("button", { name: area === "admin" ? "Entra nel gestionale" : "Accedi" }).click();

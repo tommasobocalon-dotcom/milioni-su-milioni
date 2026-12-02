@@ -1,6 +1,6 @@
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { connect, ensureDatabase } from "./db-connection";
-import { seed } from "./seed";
+import { seed, seedAuthAccounts } from "./seed";
 
 /**
  * Primo avvio: crea il database di DATABASE_URL (es. quello dei test), le tabelle e i dati di esempio,
@@ -15,6 +15,8 @@ export async function prepareDatabase() {
   if (!exists) {
     await seed(db);
     console.log("[db] tabelle create e dati di esempio caricati");
+  } else {
+    await seedAuthAccounts();
   }
   await sql.end();
 }

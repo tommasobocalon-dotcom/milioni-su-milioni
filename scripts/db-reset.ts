@@ -2,6 +2,7 @@
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { databaseUrl } from "../src/lib/db/url";
 import { connect, E2E_DATABASE_PORT, ensureDatabase } from "./db-connection";
+import { loadSupabaseLocalEnv, workdirForDatabase } from "./supabase-env";
 import { seed } from "./seed";
 
 async function main() {
@@ -16,6 +17,12 @@ async function main() {
   await ensureDatabase();
   const { sql, db } = connect();
   await sql.unsafe("drop schema if exists public cascade; drop schema if exists drizzle cascade; create schema public;");
+  // Con Supabase in locale anche gli utenti di Supabase Auth ripartono da zero (il seed ricrea quelli di esempio).
+  const [{ supabase }] = await sql<{ supabase: boolean }[]>`select to_regclass('auth.users') is not null as supabase`;
+  if (supabase) {
+    await sql`delete from auth.users`;
+    loadSupabaseLocalEnv(workdirForDatabase(databaseUrl()));
+  }
   await migrate(db, { migrationsFolder: "drizzle" });
   await seed(db);
   console.log("[db] database locale ricreato con i dati di esempio");

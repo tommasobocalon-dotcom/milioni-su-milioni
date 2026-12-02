@@ -13,6 +13,8 @@ async function login(page: Page, email: string) {
   if (email === ADMIN) {
     // Il gestionale ha una pagina di accesso sua.
     await page.goto("/admin/accedi");
+    // In next dev la prima apertura compila e ricarica la pagina: si scrive solo a pagina ferma, o il campo si svuota.
+    await page.waitForLoadState("networkidle");
     await page.getByRole("textbox", { name: /^Email/ }).fill(email);
     await page.getByLabel(/^Password/).fill("geco-demo-2026");
     await page.getByRole("button", { name: "Entra nel gestionale" }).click();
@@ -40,6 +42,8 @@ test("il gestionale è riservato agli amministratori", async ({ page }) => {
 
   // Dalla pagina di accesso del gestionale il partner può solo uscire e cambiare account.
   await page.goto("/admin/accedi");
+  // In next dev la prima apertura compila e ricarica la pagina: si scrive solo a pagina ferma, o il campo si svuota.
+  await page.waitForLoadState("networkidle");
   await expect(page.getByText("questo account non ha accesso al gestionale")).toBeVisible();
   await page.getByRole("button", { name: "Esci e cambia account" }).click();
   await expect(page.getByRole("button", { name: "Entra nel gestionale" })).toBeVisible();

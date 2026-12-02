@@ -7,6 +7,7 @@
  */
 import { spawnSync } from "node:child_process";
 import { prepareDatabase } from "./db-prepare";
+import { loadSupabaseLocalEnv } from "./supabase-env";
 
 /** Riga che aspettano gli script che partono dopo il database (come db-server.ts). */
 const DATABASE_READY = "[db] database pronto";
@@ -17,6 +18,8 @@ async function main() {
   // Se è già acceso, `supabase start` lo dice ed esce subito.
   const start = spawnSync("npx", ["--yes", "supabase", "start", "--workdir", workdir], { stdio: ["ignore", "ignore", "inherit"] });
   if (start.status !== 0) throw new Error("supabase start non riuscito: Docker è acceso?");
+  // Chiavi per il seed, che crea gli account di esempio anche in Supabase Auth.
+  loadSupabaseLocalEnv(workdir);
   await prepareDatabase();
   console.log(DATABASE_READY);
   // Resta acceso come db-server.ts: `concurrently -k` chiude il sito quando questo processo esce. Supabase resta in

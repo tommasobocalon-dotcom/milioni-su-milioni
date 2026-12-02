@@ -8,6 +8,8 @@ import { expect, type Browser } from "@playwright/test";
 export async function verifyPartner(browser: Browser, displayName: string) {
   const admin = await browser.newPage();
   await admin.goto("/admin/accedi");
+  // In next dev la prima apertura compila e ricarica la pagina: si scrive solo a pagina ferma, o il campo si svuota.
+  await admin.waitForLoadState("networkidle");
   await admin.getByRole("textbox", { name: /^Email/ }).fill("admin@gecoitalia.it");
   await admin.getByLabel(/^Password/).fill("geco-demo-2026");
   await admin.getByRole("button", { name: "Entra nel gestionale" }).click();
