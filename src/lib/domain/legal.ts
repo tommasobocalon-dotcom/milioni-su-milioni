@@ -3,8 +3,8 @@
  * e si salva nel registro (`audit_logs.data.terms`) quando qualcuno crea un account o registra un'azienda, così si sa
  * quale versione ha accettato.
  */
-export const LEGAL_VERSION = "2026-12-01";
-export const LEGAL_UPDATED = "1 dicembre 2026";
+export const LEGAL_VERSION = "2026-12-03";
+export const LEGAL_UPDATED = "3 dicembre 2026";
 
 /** Contatto per privacy e reclami finché non c'è la società con i suoi dati. */
 export const LEGAL_EMAIL = "info@gecoitalia.it";

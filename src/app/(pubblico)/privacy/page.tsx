@@ -185,7 +185,11 @@ export default function PrivacyPage() {
               <li>Link via email per confermare l&apos;indirizzo o cambiare password: valgono una volta sola e scadono dopo poco tempo.</li>
               <li>Sessione di accesso: 30 giorni, poi devi rientrare.</li>
               <li>Account: finché non lo elimini. Se lo elimini, cancelliamo nome ed email e togliamo dalle tue richieste nome, contatti, descrizione e risposte.</li>
-              <li>Dati delle aziende: per tutta la durata del rapporto. Dati di fatturazione e pagamenti: 10 anni, come chiede la legge (art. 2220 del Codice civile).</li>
+              <li>
+                Dati delle aziende: per tutta la durata del rapporto. Alla fine (disdetta o chiusura) la scheda esce dal sito; su richiesta cancelliamo i dati
+                dell&apos;azienda o gliene diamo una copia in un formato leggibile. Dati di fatturazione e pagamenti: 10 anni, come chiede la legge (art. 2220 del
+                Codice civile).
+              </li>
               <li>Consenso alle comunicazioni promozionali: finché non lo togli.</li>
               <li>Richiesta di avviso per la tua zona: finché non ti avvisiamo o non ci chiedi di cancellarla.</li>
               <li>
@@ -201,6 +205,27 @@ export default function PrivacyPage() {
               <li>Cookie: per la durata indicata nella sezione Cookie.</li>
             </ul>
             <p>Puoi chiederci di cancellare i tuoi dati prima di questi termini, salvo quelli che la legge ci obbliga a tenere.</p>
+          </>,
+        ],
+        [
+          "Come proteggiamo i dati",
+          <>
+            <ul>
+              <li>Connessioni sempre cifrate (HTTPS) e dati cifrati anche sui dischi dei server, nell&apos;Unione Europea.</li>
+              <li>
+                Le password non le conserviamo in chiaro. Gli accessi falliti ripetuti bloccano l&apos;account per qualche minuto; le aziende possono attivare la
+                verifica in due passaggi.
+              </li>
+              <li>
+                Ai dati accede solo il personale autorizzato, vincolato alla riservatezza. Il gestionale interno chiede sempre la verifica in due passaggi e le
+                operazioni del team vengono registrate.
+              </li>
+              <li>Ogni notte facciamo una copia di sicurezza cifrata del database e controlliamo che si possa ripristinare.</li>
+            </ul>
+            <p>
+              Se dovesse succedere una violazione dei dati personali (per esempio un attacco informatico o una perdita di dati), la notifichiamo al Garante entro
+              72 ore da quando ne veniamo a conoscenza, come chiede l&apos;art. 33 del GDPR, e se c&apos;è un rischio elevato per te ti avvisiamo direttamente.
+            </p>
           </>,
         ],
         [
