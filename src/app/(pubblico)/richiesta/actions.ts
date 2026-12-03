@@ -1,6 +1,6 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import { updateTag } from "next/cache";
 import { z } from "zod";
 import { issueOtp, OtpRateLimitError, verifyOtp } from "@/lib/auth/otp-service";
@@ -10,7 +10,8 @@ import { TURNSTILE_ERROR, turnstileOk } from "@/lib/security/turnstile";
 import { findPlace } from "@/lib/data/catalog";
 import { getRequestContext } from "@/lib/data/partners";
 import { db } from "@/lib/db/client";
-import { leads, partners } from "@/lib/db/schema";
+import { leads, municipalities, partnerMembers, partners, users } from "@/lib/db/schema";
+import { leadDetails, leadRecipients } from "@/lib/leads/notice";
 import { maskEmail, normalizeEmail, normalizeItalianPhone } from "@/lib/domain/otp";
 import { confirmLead, createPendingLead } from "@/lib/leads/service";
 import { AGENCY_REQUEST_TYPES, CALLBACK_SLOTS, OTHER_REQUEST, TIMINGS } from "@/lib/leads/options";
@@ -190,30 +191,46 @@ export async function resendLeadCode(leadId: string): Promise<{ ok: boolean; err
 
 async function notifyPartner(partnerId: string, leadId: string, freeEnded = false) {
   const [p] = await db.select({ email: partners.email, name: partners.displayName, slug: partners.slug }).from(partners).where(eq(partners.id, partnerId));
-  if (freeEnded && p) {
+  if (!p) return;
+  if (freeEnded) {
     // Piano gratuito finito con questa richiesta: la scheda esce subito dai risultati.
     updateTag(`partner:${p.slug}`);
     updateTag("catalog");
   }
-  if (!p?.email) return;
+  // Scrive all'email della scheda e ai titolari con email confermata.
+  const owners = await db
+    .select({ email: users.email })
+    .from(partnerMembers)
+    .innerJoin(users, eq(users.id, partnerMembers.userId))
+    .where(and(eq(partnerMembers.partnerId, partnerId), eq(partnerMembers.role, "owner"), isNotNull(users.emailVerifiedAt)));
+  const to = leadRecipients(p.email, owners.map((o) => o.email));
+  if (!to.length) return;
+  const [lead] = await db
+    .select({ charge: leads.charge, requestType: leads.requestType, timing: leads.timing, callbackSlot: leads.callbackSlot, place: municipalities.name })
+    .from(leads)
+    .innerJoin(municipalities, eq(municipalities.id, leads.municipalityId))
+    .where(eq(leads.id, leadId));
+  if (!lead) return;
   const appUrl = process.env.APP_URL ?? "http://localhost:3000";
-  const [lead] = await db.select({ charge: leads.charge }).from(leads).where(eq(leads.id, leadId));
-  if (lead?.charge === "locked") {
-    // Piano gratuito oltre le 3 richieste: si dice che c'è, senza dati del cliente.
-    await sendEmail(
-      p.email,
-      "Nuova richiesta di contatto: scegli un piano per vederla",
-      `Ciao ${p.name}, hai una nuova richiesta, ma hai già ricevuto le 3 gratuite. Scegli un piano per vedere i contatti del cliente: ${appUrl}/area-partner/abbonamento`,
+  const details = leadDetails(lead);
+  const send = (subject: string, body: string) => Promise.all(to.map((email) => sendEmail(email, subject, body)));
+  if (lead.charge === "locked") {
+    // Piano gratuito oltre le 3 richieste: si dice cosa chiede, senza dati del cliente.
+    await send(
+      `Nuova richiesta a ${lead.place}: scegli un piano per vederla`,
+      `Ciao ${p.name},\n\nhai una nuova richiesta di contatto, ma hai già ricevuto le 3 gratuite.\n\n${details}\n\nScegli un piano per vedere nome, telefono ed email del cliente: ${appUrl}/area-partner/abbonamento`,
     );
     return;
   }
   if (freeEnded) {
-    await sendEmail(
-      p.email,
-      "Nuova richiesta di contatto: era l'ultima gratuita",
-      `Ciao ${p.name}, hai una nuova richiesta di contatto: è la 3ª e ultima del piano gratuito. Da adesso la tua scheda non compare più nei risultati: scegli un piano per tornare online e continuare a ricevere richieste, con le promo del lancio: ${appUrl}/area-partner/abbonamento`,
+    await send(
+      `Nuova richiesta a ${lead.place}: era l'ultima gratuita`,
+      `Ciao ${p.name},\n\nhai una nuova richiesta di contatto verificata: è la 3ª e ultima del piano gratuito.\n\n${details}\n\nNome, telefono, email e descrizione del cliente li trovi nell'Area Partner: ${appUrl}/area-partner/lead/${leadId}\n\nDa adesso la tua scheda non compare più nei risultati: scegli un piano per tornare online e continuare a ricevere richieste, con le promo del lancio: ${appUrl}/area-partner/abbonamento`,
     );
     return;
   }
-  await sendEmail(p.email, "Nuova richiesta di contatto verificata", `Ciao ${p.name}, hai una nuova richiesta: ${appUrl}/area-partner/lead/${leadId}`);
+  await send(
+    `Nuova richiesta di contatto a ${lead.place}`,
+    `Ciao ${p.name},\n\nhai una nuova richiesta di contatto verificata su GecoItalia.\n\n${details}\n\nNome, telefono, email e descrizione del cliente li trovi nell'Area Partner: ${appUrl}/area-partner/lead/${leadId}\n\nRispondi presto: chi richiama per primo ha più possibilità di ottenere il lavoro.`,
+  );
 }
