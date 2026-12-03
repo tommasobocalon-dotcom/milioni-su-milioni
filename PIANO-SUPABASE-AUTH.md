@@ -20,8 +20,8 @@ Revisione del 2-3/12/2026 (Codex in sola lettura + agente di sicurezza Claude; 5
 corretti 1) account preparati direttamente su Supabase con la chiave pubblica (alla registrazione un utente Supabase
 senza riga in `users` si cancella e si ricrea; con Google la password si toglie), 2) cookie d'area firmato HMAC
 (`areaToken` in session.ts, chiave da `SUPABASE_SECRET_KEY`): una sessione ottenuta parlando direttamente con
-Supabase non apre nessuna area, 3) conferma email da un altro browser: password annullata prima della conferma, con
-controllo dell'errore, 4) gestionale vuole verifica attiva e `aal2`, 5) anteprima della scheda e `requireUser`
+Supabase non apre nessuna area, 3) conferma email da un altro browser: password annullata subito dopo la conferma con controllo dell'errore
+(non prima: cambiare la password annulla anche il link di conferma in Supabase), 4) gestionale vuole verifica attiva e `aal2`, 5) anteprima della scheda e `requireUser`
 dell'area aziende chiedono il codice, 6) sessione del link di recupero chiusa se il cambio password fallisce,
 7) import con controllo dei conflitti ed errore in uscita, 8) account di esempio in Supabase solo in locale,
 9) durata dei cookie di Supabase limitata a 30 giorni nell'adattatore (la libreria ignorava `cookieOptions.maxAge`),
@@ -32,8 +32,8 @@ rilascio controllare che Vercel riscriva `x-forwarded-for`.
 Fase 10: script `scripts/auth-import-users.ts` (crea in Supabase Auth gli utenti di `users` che mancano, stesso id,
 senza password: si entra con "Password dimenticata"; `--account-prova` rimette la password di prova all'account
 azienda di esempio, solo per il sito di prova), passi nei pannelli in DEPLOY.md, Passo 1 (variabili anche nella
-tabella del Passo 3). Restano solo azioni nei pannelli (Supabase, Vercel, Google Cloud): Claude non ha accesso a Vercel
-(la CLI chiede la verifica in due passaggi del titolare dell'account).
+tabella del Passo 3). Pannelli configurati il 3/12/2026; l'import gira a ogni deploy prima della build (`vercel.json`),
+perché la `DATABASE_URL` di produzione su Vercel è un segreto illeggibile. Manca solo il push.
 
 ## Esito delle fasi 5-8 (2/12/2026)
 

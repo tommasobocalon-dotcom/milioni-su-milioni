@@ -7,8 +7,12 @@
  * Uso: DATABASE_URL, NEXT_PUBLIC_SUPABASE_URL e SUPABASE_SECRET_KEY del progetto giusto, poi
  *   npx tsx scripts/auth-import-users.ts            (mostra cosa farebbe)
  *   npx tsx scripts/auth-import-users.ts --applica  (crea gli utenti)
- * Sul sito di prova (DEMO_MODE) aggiungere `--account-prova`: rimette all'account azienda di esempio la password
- * mostrata nella pagina di accesso (`DEMO_ACCOUNT`). Mai sul sito pubblico: la password è nel repository.
+ * `--account-prova`: rimette all'account azienda di esempio la password mostrata nella pagina di accesso
+ * (`DEMO_ACCOUNT`), ma solo sul sito di prova (DEMO_MODE=1 e SITE_ACCESS): la password è nel repository.
+ *
+ * Su Vercel gira a ogni deploy (`vercel.json`, prima della build) con le variabili del progetto: la DATABASE_URL di
+ * produzione è un segreto che non si legge dal pannello. Un conflitto o un errore ferma il deploy, quindi il codice
+ * nuovo non va online con utenti scollegati. Nelle anteprime senza Supabase configurato non fa niente.
  */
 import { connect } from "./db-connection";
 import { supabaseAdmin } from "../src/lib/supabase/admin";
@@ -17,7 +21,10 @@ import { DEMO_ACCOUNT } from "../src/lib/auth/demo";
 async function main() {
   const apply = process.argv.includes("--applica");
   const admin = supabaseAdmin();
-  if (!admin) throw new Error("servono NEXT_PUBLIC_SUPABASE_URL e SUPABASE_SECRET_KEY");
+  if (!admin) {
+    if (process.env.VERCEL_ENV === "preview") return console.log("[auth] Supabase Auth non configurato in anteprima: import saltato");
+    throw new Error("servono NEXT_PUBLIC_SUPABASE_URL e SUPABASE_SECRET_KEY");
+  }
   const { sql } = connect();
   const missing = await sql<{ id: string; email: string; name: string; confirmed: boolean }[]>`
     select u.id, u.email, u.name, u.email_verified_at is not null as confirmed
@@ -37,7 +44,8 @@ async function main() {
     if (error || data.user?.id !== u.id) failed++;
     console.log(`  ${u.email}: ${error ? `NON creato (${error.message})` : data.user?.id !== u.id ? "creato con un id diverso!" : "creato"}`);
   }
-  if (apply && process.argv.includes("--account-prova")) {
+  const testSite = process.env.DEMO_MODE === "1" && Boolean(process.env.SITE_ACCESS?.trim());
+  if (apply && testSite && process.argv.includes("--account-prova")) {
     const [demo] = await sql<{ id: string }[]>`select id from users where lower(email) = ${DEMO_ACCOUNT.email}`;
     const { error } = demo ? await admin.auth.admin.updateUserById(demo.id, { password: DEMO_ACCOUNT.password }) : { error: new Error("account non trovato") };
     if (error) failed++;

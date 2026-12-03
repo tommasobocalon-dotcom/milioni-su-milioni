@@ -42,13 +42,15 @@ Come funziona la protezione: [src/proxy.ts](src/proxy.ts) legge la variabile `SI
 > - Authentication → Multi-Factor: **TOTP** attivo (verifica in due passaggi, obbligatoria per il gestionale).
 > - Consigliato: Authentication → JWT Keys, passare alle chiavi asimmetriche (ES256). Con la vecchia chiave condivisa
 >   ogni lettura della sessione chiede conferma a Supabase in rete; con le chiavi asimmetriche si verifica sul server.
-> - **Prima** del rilascio (il sito di prima ignora gli utenti di Supabase, quindi non dà fastidio), una volta:
->   `npx tsx scripts/auth-import-users.ts` (prova) e poi con `--applica` (se segnala conflitti o errori esce con codice
->   1: sistemarli prima di pubblicare), con
->   `DATABASE_URL`, `NEXT_PUBLIC_SUPABASE_URL` e `SUPABASE_SECRET_KEY` di produzione: crea in Supabase Auth gli utenti
->   che c'erano già (stesso id, senza password: entrano con "Password dimenticata"). Gli amministratori al primo
->   accesso attivano la verifica in due passaggi. Sul sito di prova (`DEMO_MODE=1`) aggiungere `--account-prova`:
->   rimette all'account azienda di esempio la password mostrata nella pagina di accesso (mai sul sito pubblico).
+> - Utenti già esistenti: li crea in Supabase Auth `scripts/auth-import-users.ts`, che gira **a ogni deploy** prima
+>   della build (`vercel.json`) con le variabili di Vercel (la `DATABASE_URL` di produzione è un segreto che dal
+>   pannello non si legge). Stesso id, senza password: si entra con "Password dimenticata". Gli amministratori al
+>   primo accesso attivano la verifica in due passaggi. Chi c'è già si lascia com'è; un conflitto o un errore fa
+>   fallire il deploy, e il sito resta sulla versione di prima. Sul sito di prova (`DEMO_MODE=1` e `SITE_ACCESS`)
+>   rimette anche la password di prova all'account azienda di esempio; sul sito pubblico no.
+> - Fatto il 3/12/2026 su `gecoitalia`: Confirm email e TOTP già attivi, Site URL `https://gecoitalia.it`, redirect
+>   del sito e del gestionale, IP address forwarding, Google attivo (URI di Supabase aggiunto su Google Cloud),
+>   variabili su Vercel (Production). Chiavi JWT ancora quelle condivise.
 
 1. Vai su https://supabase.com e accedi con **GitHub** (lo stesso account del repository).
 2. **New project**:
@@ -161,7 +163,7 @@ Note:
 Manda a ogni persona:
 - il link https://gecoitalia.it;
 - il **suo** nome e la **sua** password (finestra del browser "Accedi");
-- per provare l'Area Partner: l'account di prova mostrato nella pagina **Accedi** (dopo il passaggio a Supabase Auth funziona solo se lo script d'import è stato lanciato con `--account-prova`, vedi passo 1);
+- per provare l'Area Partner: l'account di prova mostrato nella pagina **Accedi** (la password di prova la rimette il deploy finché il sito è protetto, vedi passo 1);
 - per provare una richiesta di contatto: il codice compare a schermo, non serve una casella email vera.
 
 **Aggiungere o togliere una persona:** su Vercel modifica `SITE_ACCESS` (Settings → Environment Variables), poi **Deployments → ⋯ → Redeploy** sull'ultimo deploy. Le variabili cambiate valgono solo dopo un nuovo deploy.

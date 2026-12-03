@@ -3,7 +3,7 @@
   "regions": [
     "fra1"
   ],
-  "buildCommand": "npm run db:migrate && npm run build",
+  "buildCommand": "npm run db:migrate && npx tsx scripts/auth-import-users.ts --applica --account-prova && npm run build",
   "crons": [
     {
       "path": "/api/cron/esito-richieste",
