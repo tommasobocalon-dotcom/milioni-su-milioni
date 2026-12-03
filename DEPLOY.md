@@ -324,6 +324,12 @@ tornano a funzionare. Se il progetto Supabase è nuovo, cambia l'indirizzo nelle
 1. Togli `SITE_ACCESS` e `DEMO_MODE` da Vercel. Senza `SITE_ACCESS` le scorciatoie demo si spengono comunque da sole.
 2. Svuota i dati di esempio dal database. Dal 16/11/2026 il deploy non lancia più `npm run db:seed` (`vercel.json`), così le aziende di esempio non tornano dopo la pulizia. Su un database nuovo e vuoto il seed va lanciato una volta a mano, con `DATABASE_URL` di quel database: categorie, servizi e piani di partenza arrivano da lì.
 3. Prima del lancio servono anche RLS, rate limit e Turnstile, email con Brevo (vedi CLAUDE.md, "Da fare"). Per Stripe passa alle chiavi **live** e crea il webhook anche in modalità live.
+4. Privacy (dettagli in [ADEMPIMENTI-PRIVACY.md](ADEMPIMENTI-PRIVACY.md), rimandati dal cliente il 3/12/2026 a fine lavori sul sito):
+   - verifica in due passaggi sugli account di Vercel (oggi spenta), Supabase, GitHub, Brevo, Stripe, Google Cloud, Cloudflare, Sentry, iubenda;
+   - DPA dei fornitori: controllare che ci sia (di solito è già nelle condizioni accettate) e salvarne il PDF; con il commercialista decidere se serve una lettera di nomina anche per lui;
+   - impegno di riservatezza firmato da chi accede al gestionale o ai pannelli (testo da preparare);
+   - dati veri del titolare in `LEGAL_OWNER` (`src/lib/domain/legal.ts`) e nel registro dei trattamenti;
+   - Supabase Pro, `DATABASE_CA_CERT` su Vercel e SSL obbligatorio su Supabase.
 
 ## Sicurezza: protezione da flood e DDoS
 
