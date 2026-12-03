@@ -13,6 +13,7 @@ export function brevoEmailRequest({
   to,
   subject,
   text,
+  html,
   replyTo,
 }: {
   apiKey: string;
@@ -21,6 +22,8 @@ export function brevoEmailRequest({
   to: string;
   subject: string;
   text: string;
+  /** Versione HTML (logo, pulsanti, recapiti): src/lib/domain/email-layout.ts. */
+  html?: string;
   /** Dove arrivano le risposte (es. la casella dell'assistenza). */
   replyTo?: string;
 }): Request {
@@ -29,7 +32,7 @@ export function brevoEmailRequest({
     init: {
       method: "POST",
       headers: headers(apiKey),
-      body: JSON.stringify({ sender: { email: from, name: fromName }, to: [{ email: to }], subject, textContent: text, ...(replyTo ? { replyTo: { email: replyTo } } : {}) }),
+      body: JSON.stringify({ sender: { email: from, name: fromName }, to: [{ email: to }], subject, textContent: text, ...(html ? { htmlContent: html } : {}), ...(replyTo ? { replyTo: { email: replyTo } } : {}) }),
     },
   };
 }

@@ -1,6 +1,7 @@
 import "server-only";
 import { demoMode } from "@/lib/demo-mode";
 import { brevoEmailRequest } from "@/lib/domain/brevo";
+import { renderEmail } from "@/lib/domain/email-layout";
 import { parseEmailList } from "@/lib/domain/support";
 import { logError } from "@/lib/domain/log";
 import { scrubText } from "@/lib/domain/sentry";
@@ -31,30 +32,32 @@ function apiKey(): string {
 }
 
 /** `replyTo`: dove arrivano le risposte (es. la casella dell'assistenza, che apre o aggiorna i ticket). */
-export async function sendEmail(to: string, subject: string, text: string, options: { replyTo?: string } = {}): Promise<void> {
+export async function sendEmail(to: string, subject: string, body: string, options: { replyTo?: string } = {}): Promise<void> {
   const provider = process.env.EMAIL_PROVIDER ?? "console";
+  // Logo, pulsanti e recapiti in fondo (src/lib/domain/email-layout.ts); il testo semplice resta per chi non legge l'HTML.
+  const { html, text } = renderEmail({ subject, text: body, appUrl: process.env.APP_URL ?? "http://localhost:3000" });
   if (provider === "console") {
     const replyTo = options.replyTo ? ` (rispondi a ${options.replyTo})` : "";
-    console.log(`\n[email → ${to}]${replyTo} ${subject}\n${text}\n`);
+    console.log(`\n[email → ${to}]${replyTo} ${subject}\n${body}\n`);
     return;
   }
-  if (provider === "resend") return sendWithResend(to, subject, text, options.replyTo);
+  if (provider === "resend") return sendWithResend(to, subject, text, html, options.replyTo);
   if (provider === "brevo") {
     const from = process.env.EMAIL_FROM || "info@gecoitalia.it";
-    return brevo("email", brevoEmailRequest({ apiKey: apiKey(), from, fromName: "GecoItalia", to, subject, text, replyTo: options.replyTo }));
+    return brevo("email", brevoEmailRequest({ apiKey: apiKey(), from, fromName: "GecoItalia", to, subject, text, html, replyTo: options.replyTo }));
   }
   throw new DeliveryError(`Provider email "${provider}" sconosciuto`);
 }
 
 /** Resend (server UE disponibili): una chiamata HTTP, senza librerie. */
-async function sendWithResend(to: string, subject: string, text: string, replyTo?: string): Promise<void> {
+async function sendWithResend(to: string, subject: string, text: string, html: string, replyTo?: string): Promise<void> {
   const key = process.env.RESEND_API_KEY;
   const from = process.env.EMAIL_FROM;
   if (!key || !from) throw new Error("RESEND_API_KEY o EMAIL_FROM mancanti");
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-    body: JSON.stringify({ from, to: [to], subject, text, ...(replyTo ? { reply_to: replyTo } : {}) }),
+    body: JSON.stringify({ from, to: [to], subject, text, html, ...(replyTo ? { reply_to: replyTo } : {}) }),
   });
   if (!res.ok) throw new Error(`Invio email non riuscito (${res.status}): ${await res.text()}`);
 }

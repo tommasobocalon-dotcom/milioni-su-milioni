@@ -75,7 +75,7 @@ export async function sendPasswordResetLink(email: string, audience: Audience = 
     email,
     "Scegli una nuova password per GecoItalia",
     `Ciao ${user.name},\n\nqualcuno (speriamo tu) ha chiesto di cambiare la password del tuo account GecoItalia.\n` +
-      `Apri questo link entro un'ora per sceglierne una nuova:\n\n${link}\n\n` +
+      `Scegline una nuova entro un'ora:\n\n${link}\n\n` +
       `Se non sei stato tu, ignora questa email: la password resta quella di prima.`,
   );
   return showDevLinks() ? { devLink: link } : {};
@@ -98,7 +98,7 @@ export async function sendVerificationEmail(
   await sendEmail(
     user.email,
     "Conferma la tua email su GecoItalia",
-    `Ciao ${user.name},\n\nconferma che questo indirizzo è tuo aprendo il link (vale un'ora):\n\n${link}\n\n` +
+    `Ciao ${user.name},\n\nconferma che questo indirizzo è tuo (il link vale un'ora):\n\n${link}\n\n` +
       `Se non hai creato un account su GecoItalia, ignora questa email.`,
   );
   return showDevLinks() ? { devLink: link } : {};
