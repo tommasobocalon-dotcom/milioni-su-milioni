@@ -3,7 +3,8 @@
 Stato: **approvato il 2 dicembre 2026** con i consigli su D1–D5 (D1: i due accessi clienti e aziende restano separati).
 Fase 0 e fase 1 fatte (2/12/2026: Supabase in locale per sviluppo e test, 43 migrazioni e dati di esempio senza modifiche, test unitari ed e2e verdi).
 Fase 2 fatta (2/12/2026: account di esempio anche in Supabase Auth, stesso id).
-Fasi 3 e 4 fatte (2/12/2026, sul sito in locale; online solo alla fase 10): vedi "Esito delle fasi 3-4" qui sotto.
+**Fase 10 fatta (3/12/2026): Supabase Auth online**, provato dal cliente (accesso, recupero password, verifica in due
+passaggi, gestionale). Fasi 3 e 4 fatte (2/12/2026, sul sito in locale): vedi "Esito delle fasi 3-4" qui sotto.
 Fasi 5-8 fatte (2/12/2026): vedi "Esito delle fasi 5-8".
 Fase 9 fatta (2/12/2026): 414 test unitari verdi; e2e completi (110) rilanciati, poi i 76 toccati di nuovo dopo le
 correzioni, tutti verdi; build di produzione ok. Revisione di sicurezza fatta da Claude in questa sessione (senza agenti

@@ -26,7 +26,7 @@ Come funziona la protezione: [src/proxy.ts](src/proxy.ts) legge la variabile `SI
 > ruolo `geco_partner` creato prima), cron del vecchio progetto spento.
 > I passi qui sotto servono solo per un nuovo ambiente.
 
-> **Accessi con Supabase Auth** (fasi 3-4 di PIANO-SUPABASE-AUTH.md, 2/12/2026; online alla fase 10). Prima di
+> **Accessi con Supabase Auth** (PIANO-SUPABASE-AUTH.md; online dal 3/12/2026). Prima di
 > pubblicare il codice nuovo servono, oltre alle variabili sopra:
 > - su Vercel `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` e `SUPABASE_SECRET_KEY` (Supabase →
 >   Project Settings → API Keys; la chiave segreta senza `NEXT_PUBLIC_`);
