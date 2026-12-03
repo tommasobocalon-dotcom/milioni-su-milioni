@@ -91,6 +91,15 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [{ source: "/area-partner/token", destination: "/area-partner/sponsorizzazioni", permanent: true }];
   },
+  // File statici (immagini, video, font) che non esistono in public/: 404 vero invece di finire nelle pagine dinamiche.
+  // `afterFiles` arriva dopo i file reali, quindi quelli esistenti si servono come prima.
+  async rewrites() {
+    return {
+      beforeFiles: [],
+      afterFiles: [{ source: "/:dir+/:file(.+\\.(?:png|jpe?g|gif|webp|avif|svg|ico|mp4|webm|woff2?))", destination: "/file-non-trovato" }],
+      fallback: [],
+    };
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
