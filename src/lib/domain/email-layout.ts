@@ -1,7 +1,7 @@
 import { LEGAL_EMAIL, LEGAL_OWNER } from "@/lib/domain/legal";
 
 /**
- * Veste grafica delle email (3/12/2026): logo in testa, testo, pulsanti per i link del sito, recapiti, privacy e
+ * Veste grafica delle email (3/12/2026): logo in testa, testo, logo tondo (casa e geco, chiesto dal cliente il 3/12/2026) sopra i recapiti, pulsanti per i link del sito, recapiti, privacy e
  * termini in fondo. Chi manda un'email scrive solo testo semplice; qui diventa anche HTML. Il logo è un PNG in
  * `public/email/`: i PNG non passano dalla password del sito di prova (matcher di src/proxy.ts), quindi si vede anche lì.
  */
@@ -75,6 +75,7 @@ export function renderEmail({ subject, text, appUrl }: { subject: string; text: 
 <tr><td style="background:${BRAND};padding:20px 28px"><a href="${escape(appUrl)}"><img src="${escape(appUrl)}/email/logo.png" width="180" height="30" alt="GecoItalia" style="display:block;border:0"></a></td></tr>
 <tr><td style="padding:28px 28px 14px">${body}</td></tr>
 <tr><td style="padding:18px 28px 24px;border-top:1px solid ${LINE};font-size:12.5px;line-height:1.6;color:${MUTED}">
+<img src="${escape(appUrl)}/email/logo-tondo.png" width="64" height="64" alt="" style="display:block;border:0;margin:0 0 12px">
 <p style="margin:0 0 6px"><strong style="color:${INK}">GecoItalia</strong> · Agenzie immobiliari, tecnici e artigiani del Veneto · ${link(appUrl, f.site)}</p>
 <p style="margin:0 0 6px">Assistenza: ${link(`mailto:${LEGAL_EMAIL}`, LEGAL_EMAIL)} · ${link(f.assistance, "Centro assistenza")}</p>
 <p style="margin:0 0 6px">${link(f.privacy, "Informativa privacy")} · ${link(f.terms, "Termini e condizioni")}</p>
