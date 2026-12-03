@@ -108,7 +108,7 @@ ADMIN_EMAILS=tuaemail@esempio.it
 ```
 Poi registrati sul sito (`/accedi`) con quella email e **conferma l'email** dal link che ti arriva: senza conferma il gestionale resta chiuso, così nessuno può spacciarsi per te registrandosi con il tuo indirizzo. Poi entra dalla pagina del gestionale (`admin.gecoitalia.it`, oppure `/admin/accedi`) con email e password.
 
-In locale e sul sito di prova (con `SITE_ACCESS` e `DEMO_MODE=1`) c'è già l'amministratore `admin@gecoitalia.it`, password `geco-demo-2026`: viene creato al deploy e sparisce dal processo quando, al lancio, si toglie `npm run db:seed` (DEPLOY.md). Prima del lancio cancellalo dal database.
+In locale e sul sito di prova (con `SITE_ACCESS` e `DEMO_MODE=1`) c'è già l'amministratore `admin@gecoitalia.it`, password `geco-demo-2026`: viene creato al deploy e sparisce dal processo quando, al lancio, si toglie `npm run db:seed` (DEPLOY.md). Online, il 3/12/2026 l'amministratore di prova è diventato `info@gecoitalia.it` (email cambiata nel database e in Supabase Auth, password nuova scelta col recupero): l'account `admin@gecoitalia.it` online non esiste più.
 
 ### Passo 4.2 — Indirizzo dell'assistenza e avvisi
 ```
