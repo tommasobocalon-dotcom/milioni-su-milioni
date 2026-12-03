@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { linkWithinHourlyLimit, SIGNUP_COOKIE, sendEmailVerificationLink, sendPasswordResetLink, sendVerificationEmail } from "@/lib/auth/email-links";
-import { currentClaims, destroySession, enterArea, getAnySessionUser, landingPathFor, type Audience } from "@/lib/auth/session";
+import { currentClaims, destroySession, enterArea, getAnySessionUser, landingPathFor, userIsAdmin, type Audience } from "@/lib/auth/session";
 import { ipRateLimited } from "@/lib/security/ip-limit";
 import { logError } from "@/lib/domain/log";
 import { alertTeam } from "@/lib/notify";
@@ -208,6 +208,8 @@ export async function resetPassword(token: string, password: string, audience: A
     await tx.update(users).set({ emailVerifiedAt: sql`coalesce(${users.emailVerifiedAt}, now())` }).where(eq(users.id, userId));
     await tx.insert(auditLogs).values({ actor: userId, action: "auth.password_reset", entity: "user", entityId: userId });
   });
+  // Gestionale su un indirizzo suo (ADMIN_URL): la sessione del sito lì non vale, l'admin rientra dal suo accesso.
+  if (audience === "client" && process.env.ADMIN_URL && (await userIsAdmin(userId))) redirect(`${new URL(process.env.ADMIN_URL).origin}/admin/accedi`);
   await enterArea(audience, signedIn.session.access_token, previous);
   redirect(await landingPathFor(userId, audience));
 }
