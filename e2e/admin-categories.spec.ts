@@ -1,4 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
+import { ownIp } from "./client-ip";
+import { passAdminMfa } from "./admin-mfa";
 
 /**
  * Gestionale → Categorie (26/11/2026): il team crea una categoria, le dà un servizio del listino e una domanda del
@@ -12,8 +14,10 @@ async function loginAdmin(page: Page) {
   await page.getByRole("textbox", { name: /^Email/ }).fill("admin@gecoitalia.it");
   await page.getByLabel(/^Password/).fill("geco-demo-2026");
   await page.getByRole("button", { name: "Entra nel gestionale" }).click();
-  await page.waitForURL(/\/admin$/);
+  await passAdminMfa(page);
 }
+
+test.use(ownIp());
 
 test("una categoria nuova con servizio e domanda, poi eliminata", async ({ page }) => {
   const name = `Fabbro prova ${Date.now()}`;

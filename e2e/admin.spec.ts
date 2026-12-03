@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
+import { ownIp } from "./client-ip";
 import { E2E_INBOUND_EMAIL_TOKEN } from "../playwright.config";
+import { passAdminMfa } from "./admin-mfa";
 
 /*
  * Gestionale (/admin). Questo file gira per primo sullo stesso database degli altri test:
@@ -18,7 +20,7 @@ async function login(page: Page, email: string) {
     await page.getByRole("textbox", { name: /^Email/ }).fill(email);
     await page.getByLabel(/^Password/).fill("geco-demo-2026");
     await page.getByRole("button", { name: "Entra nel gestionale" }).click();
-    await page.waitForURL(/\/admin$/);
+    await passAdminMfa(page);
     return;
   }
   // I partner entrano dall'accesso aziende.
@@ -28,6 +30,8 @@ async function login(page: Page, email: string) {
   await page.locator("form").getByRole("button", { name: "Accedi" }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/accedi"));
 }
+
+test.use(ownIp());
 
 test("il gestionale è riservato agli amministratori", async ({ page }) => {
   await page.goto("/admin");

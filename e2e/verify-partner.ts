@@ -1,4 +1,5 @@
 import { expect, type Browser } from "@playwright/test";
+import { passAdminMfa } from "./admin-mfa";
 
 /**
  * Il team verifica l'azienda dal gestionale ("Segna come verificato"): dal 20/11/2026 è il passo che manda online la
@@ -13,7 +14,7 @@ export async function verifyPartner(browser: Browser, displayName: string) {
   await admin.getByRole("textbox", { name: /^Email/ }).fill("admin@gecoitalia.it");
   await admin.getByLabel(/^Password/).fill("geco-demo-2026");
   await admin.getByRole("button", { name: "Entra nel gestionale" }).click();
-  await admin.waitForURL(/\/admin$/);
+  await passAdminMfa(admin);
   await admin.goto(`/admin/partner?q=${encodeURIComponent(displayName)}`);
   await admin.getByRole("link", { name: new RegExp(displayName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) }).click();
   await admin.getByRole("button", { name: "Segna come verificato" }).click();

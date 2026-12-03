@@ -41,6 +41,19 @@ const COPY = {
   },
 } as const;
 
+/** In sviluppo e sul sito di prova l'email non parte davvero: il link si apre da qui. */
+function DevLinkNotice({ href }: { href?: string }) {
+  if (!href) return null;
+  return (
+    <p className="rounded-md border border-dashed border-info bg-info-soft p-3 text-body-s break-all text-info">
+      Ambiente di prova: l&apos;email non parte davvero.{" "}
+      <a href={href} className="font-semibold underline">
+        Apri il link
+      </a>
+    </p>
+  );
+}
+
 const providerLink =
   "inline-flex h-11 w-full items-center justify-center gap-3 rounded-md px-5 text-body font-semibold transition-colors [&_svg]:size-5 [&_svg]:shrink-0";
 
@@ -65,7 +78,9 @@ export function LoginForm({
   const [accepted, setAccepted] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState("");
   const [turnstileReset, setTurnstileReset] = useState(0);
-  const [error, setError] = useState<SignUpResult | null>(null);
+  const [error, setError] = useState<Exclude<SignUpResult, { ok: true }> | null>(null);
+  // Account creato: si entra dopo aver aperto il link di conferma.
+  const [sent, setSent] = useState<{ email: string; devLink?: string } | null>(null);
   const [pending, start] = useTransition();
   const signup = mode === "signup";
   const copy = COPY[audience];
@@ -83,7 +98,8 @@ export function LoginForm({
     start(async () => {
       // Se va tutto bene l'azione fa redirect e non torna qui.
       const res = signup ? await signUp(name, email, password, next, audience, turnstileToken, accepted) : await signIn(email, password, next, audience);
-      if (res && !res.ok) {
+      if (res?.ok) setSent(res);
+      else if (res) {
         setError(res);
         if (signup) setTurnstileReset((n) => n + 1);
       }
@@ -98,8 +114,22 @@ export function LoginForm({
     document.getElementById("terms")?.focus();
   }
 
-  const fieldError = (f: NonNullable<SignUpResult["field"]>) => (error?.field === f ? error.error : undefined);
-  const describedBy = (id: string, f: NonNullable<SignUpResult["field"]>) => (fieldError(f) ? `${id}-error` : `${id}-help`);
+  type FieldName = "name" | "email" | "password" | "terms";
+  const fieldError = (f: FieldName) => (error?.field === f ? error.error : undefined);
+  const describedBy = (id: string, f: FieldName) => (fieldError(f) ? `${id}-error` : `${id}-help`);
+
+  if (sent) {
+    return (
+      <div className="flex flex-col gap-4" role="status">
+        <h1 className="font-display text-h1">Controlla la tua email</h1>
+        <p className="text-body">
+          Ti abbiamo mandato un link a <strong>{sent.email}</strong>. Aprilo entro un&apos;ora per confermare l&apos;indirizzo ed entrare.
+        </p>
+        <p className="text-body-s text-ink-2">Non la trovi? Guarda nella posta indesiderata. Se il link scade, accedi con email e password e te ne mandiamo un altro.</p>
+        <DevLinkNotice href={sent.devLink} />
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -255,8 +285,16 @@ export function LoginForm({
         {error && !error.field && (
           <p role="alert" className="rounded-md border border-error bg-error-soft px-3.5 py-2.5 text-body-s text-error">
             {error.error}
+            {error.devLink ? (
+              <>
+                {" "}
+                <a href={error.devLink} className="font-semibold underline">
+                  Apri il link (ambiente di prova)
+                </a>
+              </>
+            ) : null}
             {/* Lo stesso invito per ogni errore di accesso: non rivela se l'email è iscritta. */}
-            {!signup && (
+            {!signup && !error.devLink && (
               <>
                 {" "}
                 Non hai ancora un account?{" "}

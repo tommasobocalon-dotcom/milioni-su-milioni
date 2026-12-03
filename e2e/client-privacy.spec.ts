@@ -1,4 +1,8 @@
 import { expect, test } from "@playwright/test";
+import { ownIp } from "./client-ip";
+import { confirmEmail } from "./confirm-email";
+
+test.use(ownIp());
 
 test("il cliente scarica i suoi dati ed elimina l'account", async ({ page }) => {
   const email = `privacy-${Date.now()}@example.com`;
@@ -10,6 +14,7 @@ test("il cliente scarica i suoi dati ed elimina l'account", async ({ page }) => 
   await page.getByLabel(/^Password/).fill("password di prova 1");
   await page.getByLabel(/^Accetto i termini/).check();
   await page.getByRole("button", { name: "Crea il tuo account" }).click();
+  await confirmEmail(page);
   await expect(page).toHaveURL(/\/area-cliente$/);
 
   // Scarica i dati: un file JSON con l'account.

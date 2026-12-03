@@ -1,7 +1,9 @@
 import { expect, test } from "@playwright/test";
+import { ownIp } from "./client-ip";
 import postgres from "postgres";
 import { E2E_DATABASE_URL } from "../playwright.config";
 import { verifyPartner } from "./verify-partner";
+import { confirmEmail } from "./confirm-email";
 
 /**
  * Piano gratuito di lancio (soci, 15/11/2026; dal 21/11/2026 3 richieste in tutto): l'azienda parte gratis con il Base
@@ -10,6 +12,8 @@ import { verifyPartner } from "./verify-partner";
  */
 
 const sql = postgres(E2E_DATABASE_URL, { max: 1, onnotice: () => {} });
+test.use(ownIp());
+
 test.afterAll(() => sql.end());
 
 /** Partita IVA valida (cifra di controllo giusta) e diversa a ogni giro: una partita IVA vale una sola scheda. */
@@ -30,6 +34,7 @@ test("un'azienda parte gratis e alla 3ª richiesta sparisce dai risultati con l'
   await page.getByLabel(/^Password/).fill("password-di-prova-2026");
   await page.getByLabel(/^Accetto i termini/).check();
   await page.getByRole("button", { name: "Continua con i dati dell'attività" }).click();
+  await confirmEmail(page);
   await expect(page).toHaveURL(/\/registrazione-partner$/);
   await page.getByLabel(/^Cosa fai/).selectOption({ label: "Idraulico" });
   await page.getByLabel(/^Nome sulla scheda/).fill(name);

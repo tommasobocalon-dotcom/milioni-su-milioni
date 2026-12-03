@@ -2,6 +2,93 @@
 
 Stato: **approvato il 2 dicembre 2026** con i consigli su D1–D5 (D1: i due accessi clienti e aziende restano separati).
 Fase 0 e fase 1 fatte (2/12/2026: Supabase in locale per sviluppo e test, 43 migrazioni e dati di esempio senza modifiche, test unitari ed e2e verdi).
+Fase 2 fatta (2/12/2026: account di esempio anche in Supabase Auth, stesso id).
+Fasi 3 e 4 fatte (2/12/2026, sul sito in locale; online solo alla fase 10): vedi "Esito delle fasi 3-4" qui sotto.
+Fasi 5-8 fatte (2/12/2026): vedi "Esito delle fasi 5-8".
+Fase 9 fatta (2/12/2026): 414 test unitari verdi; e2e completi (110) rilanciati, poi i 76 toccati di nuovo dopo le
+correzioni, tutti verdi; build di produzione ok. Revisione di sicurezza fatta da Claude in questa sessione (senza agenti
+né Codex; si possono aggiungere prima del lancio). Correzioni nate dalla revisione: la conferma dell'email parte da un
+pulsante (`/accedi/conferma-email`) e non dall'apertura del link, che gli antivirus delle caselle aziendali fanno da
+soli e che avrebbe annullato la password di chi si era appena iscritto; `/auth/verifica-email` rimanda lì. Negli e2e
+ogni file ha un suo IP finto (`e2e/client-ip.ts`): la suite superava il limite di 50 accessi ogni 15 minuti per IP.
+Non fatto: Kali (il server di prova di Kali non ha Supabase, quindi niente accessi da provare lì); prova a mano di
+Google (serve l'URI di Supabase su Google Cloud Console). Kali non serve più (deciso dal cliente il 2/12/2026).
+Anche `/registrazione-partner` e `requireUser("business")` chiedono il codice a chi ha la verifica in due passaggi
+attiva, come `requirePartner`. D3 (accesso dei clienti con codice via email, senza password) scartata dal cliente il
+2/12/2026: restano email e password (e Google).
+Revisione del 2-3/12/2026 (Codex in sola lettura + agente di sicurezza Claude; 5 agenti di prova sul sito locale):
+corretti 1) account preparati direttamente su Supabase con la chiave pubblica (alla registrazione un utente Supabase
+senza riga in `users` si cancella e si ricrea; con Google la password si toglie), 2) cookie d'area firmato HMAC
+(`areaToken` in session.ts, chiave da `SUPABASE_SECRET_KEY`): una sessione ottenuta parlando direttamente con
+Supabase non apre nessuna area, 3) conferma email da un altro browser: password annullata prima della conferma, con
+controllo dell'errore, 4) gestionale vuole verifica attiva e `aal2`, 5) anteprima della scheda e `requireUser`
+dell'area aziende chiedono il codice, 6) sessione del link di recupero chiusa se il cambio password fallisce,
+7) import con controllo dei conflitti ed errore in uscita, 8) account di esempio in Supabase solo in locale,
+9) durata dei cookie di Supabase limitata a 30 giorni nell'adattatore (la libreria ignorava `cookieOptions.maxAge`),
+10) in attivazione della verifica il fattore deve essere dell'utente stesso. Rischi accettati: la chiave segreta
+come apikey nel client di sessione (serve per `Sb-Forwarded-For`); chi prova password direttamente su Supabase salta il
+nostro blocco dopo 10 errori (restano i limiti di Supabase per IP, e senza cookie firmato non entra comunque); al
+rilascio controllare che Vercel riscriva `x-forwarded-for`.
+Fase 10: script `scripts/auth-import-users.ts` (crea in Supabase Auth gli utenti di `users` che mancano, stesso id,
+senza password: si entra con "Password dimenticata"; `--account-prova` rimette la password di prova all'account
+azienda di esempio, solo per il sito di prova), passi nei pannelli in DEPLOY.md, Passo 1 (variabili anche nella
+tabella del Passo 3). Restano solo azioni nei pannelli (Supabase, Vercel, Google Cloud): Claude non ha accesso a Vercel
+(la CLI chiede la verifica in due passaggi del titolare dell'account).
+
+## Esito delle fasi 5-8 (2/12/2026)
+
+- **Google (5)**: lo gestisce Supabase (`/auth/google` → `signInWithOAuth` con PKCE e scope `openid`, ritorno
+  `/auth/google/callback` → `exchangeCodeForSession`). Prima che l'area si apra, `acceptGoogleLogin`
+  (`src/lib/auth/google.ts`) rimette le nostre regole: account nuovo = riga in `users` con lo stesso id; collegamento a
+  un account esistente solo con Gmail o Workspace (`hd`, che Supabase salva in `identity_data.custom_claims` quando
+  Google manda l'id_token; verificato nel codice di Supabase Auth), altrimenti l'identità Google si toglie e la
+  sessione si chiude; account mai confermato = password tolta e altre sessioni chiuse. Pulsante "Continua con Google"
+  attivo solo se Supabase ha Google acceso (`/auth/v1/settings`). In locale Google è acceso nella copia di sviluppo
+  con le chiavi di `.env.local`; **da provare a mano**: su Google Cloud Console va aggiunto l'URI
+  `http://127.0.0.1:54321/auth/v1/callback` (e online `https://jemsdfbpwuacfatququz.supabase.co/auth/v1/callback`).
+- **Verifica in due passaggi (6)**: TOTP di Supabase (QR o chiave, codice di 6 cifre). Gestionale: obbligatoria
+  (`requireAdmin` vuole `aal2`, altrimenti `/admin/due-passaggi`, dove la si attiva al primo accesso). Aziende:
+  facoltativa, proposta al titolare nella home dell'Area Partner; chi l'ha attivata dà il codice a ogni accesso
+  (`requirePartner` → `/accedi/due-passaggi`). Telefono perso: il team la toglie dalla scheda dell'azienda nel
+  gestionale ("Togli la verifica in due passaggi", registro `user.mfa_reset`, sessioni chiuse); un amministratore la
+  chiede a un altro amministratore. Niente codici di riserva (Supabase non li ha). Blocco dopo 10 codici sbagliati in
+  15 minuti (`auth.mfa_failed`). L'admin di esempio ha la chiave `GECODEMOADMIN234` solo nei database locali (seed),
+  gli e2e calcolano il codice (`e2e/admin-mfa.ts`). Provato dal vivo: dopo il codice l'id della sessione non cambia.
+- **Account e privacy (7)**: eliminando l'account si cancella anche l'utente di Supabase; la pulizia notturna toglie
+  le sessioni di Supabase oltre i 30 giorni; cookie di Supabase a 30 giorni come scritto nell'informativa. Export,
+  consenso e conservazione invariati; l'informativa elenca già Supabase, niente da cambiare.
+- **Pulizia (8)**: tolti `src/lib/auth/oauth.ts`, `src/lib/domain/oauth.ts`, `src/lib/domain/auth-token.ts` (e
+  test), l'hash scrypt di `password.ts`, il ponte `createSession`, le variabili Apple; `GOOGLE_*` servono solo a
+  Supabase in locale. Tabelle `sessions`, `auth_tokens` e colonna `users.password_hash` restano solo come storico.
+- Accesso senza password con codice via email per i clienti (decisione D3): scartato dal cliente il 2/12/2026.
+
+## Esito delle fasi 3-4 (2/12/2026)
+
+- Sessione: `src/lib/auth/session.ts` (`currentClaims` = `getClaims()`, sessione cercata in `auth.sessions`, cookie
+  d'area `geco_area_cliente` / `geco_area_azienda` con l'id della sessione Supabase; `enterArea` dopo ogni accesso,
+  `destroySession` chiude la sessione Supabase all'uscita dall'ultima area). Client in `src/lib/supabase/ssr.ts`
+  (anche per il proxy) e `server.ts`; rinnovo dei cookie in `src/proxy.ts`.
+- Azioni in `src/app/accedi/actions.ts`: accesso con `signInWithPassword` (restano blocco dopo 10 errori, avviso al
+  team, limite per IP); registrazione con `generateLink({ type: "signup" })` e schermata "Controlla la tua email":
+  **si entra solo dopo la conferma** (cambio visibile: prima si entrava subito con l'avviso "conferma la tua email");
+  chi accede con l'email non confermata riceve un link nuovo (al massimo 3 all'ora, registro in `audit_logs`).
+- Conferma: `/auth/verifica-email?token=` (`verifyOtp`), si entra solo dal browser con il cookie `geco_iscrizione`;
+  da un altro browser password casuale, sessioni chiuse e "scegli la password" (account preparati con l'email di un altro).
+- Recupero: link `recovery` di Supabase, validità mostrata prima dell'uso leggendo `auth.one_time_tokens`.
+  Scoperto provando: **cambiare la password dall'amministrazione chiude tutte le sessioni dell'account**, anche quella
+  appena aperta dal link, quindi dopo il cambio si rientra con `signInWithPassword`. Sempre provando: un link
+  "magiclink" su un account mai confermato lo conferma e ne toglie la password (Supabase, contro gli account preparati).
+- Google: resta `oauth.ts`; i nuovi account nascono anche in Supabase Auth (confermati, stesso id), la sessione si apre
+  con `createSession` (magiclink generato e usato dal server).
+- Account eliminato dall'area cliente: si cancella anche l'utente di Supabase Auth (anticipo della fase 7).
+- `users.email_verified_at` resta la nostra copia di "email confermata" (gestionale, privacy, avvisi), scritta alla conferma.
+- Limiti di Supabase per IP: le chiamate partono dal server, quindi passiamo l'IP vero in `Sb-Forwarded-For` (chiave
+  segreta). In locale limiti alzati a 2000 in `config.jsonc`; online va attivata l'opzione nel pannello (DEPLOY.md).
+- Test: 427 unitari (`oauth-link.test.ts` ora controlla password e sessioni in Supabase Auth); e2e degli accessi verdi
+  (aiuto `e2e/confirm-email.ts` per aprire il link di conferma). Il server e2e usa la copia di Supabase dei test
+  (`NEXT_PUBLIC_SUPABASE_URL` in `playwright.config.ts`), prima prendeva quella di sviluppo da `.env.local`.
+- Limiti noti: il server di prova di Kali (PostgreSQL integrato, senza Supabase) non ha più gli accessi; le tabelle
+  `sessions` e `auth_tokens` restano solo come storico (pulizia in fase 8).
 
 ## Esito della fase 0 (documentazione ufficiale Supabase, 2/12/2026)
 
@@ -17,6 +104,34 @@ Fase 0 e fase 1 fatte (2/12/2026: Supabase in locale per sviluppo e test, 43 mig
 - **Password già rubate** (HaveIBeenPwned): solo piano Pro. Le password le salva Supabase con bcrypt.
 - **Durata massima e inattività delle sessioni, una sola sessione per utente**: solo piano Pro.
 - Uscita: le sessioni vengono tolte da `auth.sessions`.
+
+## Progetto tecnico delle fasi 3-4 (deciso il 2/12/2026)
+
+- **Client**: `src/lib/supabase/server.ts` (`createServerClient` di `@supabase/ssr` con `cookies()` di Next, getAll/setAll)
+  e `src/lib/supabase/admin.ts` (già fatto). Rinnovo dei cookie in `src/proxy.ts` con `getClaims()`.
+- **Chi è l'utente**: `getSessionUser(audience)` = `getClaims()` (firma verificata) + la sessione `session_id` deve
+  esistere in `auth.sessions` + riga in `users` con lo stesso id. Mai `getSession()` lato server.
+- **Due accessi separati (D1)**: una sola sessione Supabase per browser più due cookie nostri httpOnly
+  `geco_area_cliente` e `geco_area_azienda`, messi dalla pagina da cui si entra. `getSessionUser("business")` vuole la
+  sessione **e** il cookie dell'area aziende. Uscire da un'area toglie il suo cookie; uscire dall'ultima chiude la
+  sessione Supabase. Falsificare il cookie non dà niente in più: è sempre lo stesso account, e i permessi (azienda,
+  admin) restano controllati sul database. Il gestionale (admin.gecoitalia.it) ha comunque cookie suoi, per dominio.
+- **Email nostre, token di Supabase**: conferma e recupero con `auth.admin.generateLink` (tipo `signup` / `recovery`):
+  dal risultato si prende `hashed_token` e si manda l'email con i nostri testi (Brevo, `src/lib/notify`, link di prova
+  a schermo in sviluppo come oggi). I link portano alle nostre pagine, che chiamano `verifyOtp({ token_hash, type })`.
+  Niente SMTP di Supabase.
+- **Registrazione**: `generateLink({ type: "signup", email, password })` crea l'utente non confermato; riga in `users`
+  con lo stesso id; cookie `geco_iscrizione` con l'id, per riconoscere il browser di chi si è iscritto. Si entra solo
+  dopo la conferma (enable_confirmations).
+- **Account preparati con l'email di un altro**: alla conferma, se il browser non ha `geco_iscrizione` di quell'utente,
+  password cambiata con una casuale, altre sessioni chiuse e si passa a "scegli la password" (come oggi).
+- **Accesso con password**: `signInWithPassword`; restano il blocco dopo 10 errori (registro in `audit_logs`),
+  l'avviso al team, Turnstile, i messaggi in italiano; "email non confermata" con il tasto per rimandare il link.
+- **Google** (anche prima della fase 5): resta il nostro `oauth.ts` con la regola Gmail/Workspace; per aprire la
+  sessione Supabase dopo il ritorno da Google si usa `generateLink({ type: "magiclink" })` + `verifyOtp` lato server.
+  Lo stesso ponte serve dove oggi si chiama `createSession(userId)`.
+- **Recupero password**: link `recovery` → `/accedi/nuova-password?token_hash=…` → `verifyOtp` + `updateUser({ password })`
+  + `signOut({ scope: "others" })`.
 
 ## Obiettivo
 

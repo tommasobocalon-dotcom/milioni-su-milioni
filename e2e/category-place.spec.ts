@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { ownIp } from "./client-ip";
 import { setProvinceOpen } from "./province";
 
 /**
@@ -6,6 +7,8 @@ import { setProvinceOpen } from "./province";
  * a Padova, con titolo e indirizzo canonico propri. Esistono solo dove c'è almeno un'azienda, nelle province attive
  * (gestionale → Zone; al lancio solo Treviso, qui si apre Padova dove stanno le aziende di esempio) e sono nella sitemap.
  */
+
+test.use(ownIp());
 
 test.describe.configure({ mode: "serial" });
 test.beforeAll(async ({ browser }) => setProvinceOpen(browser, "Padova", true));

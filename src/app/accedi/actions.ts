@@ -1,26 +1,31 @@
 "use server";
 
-import { and, count, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, count, eq, gt, sql } from "drizzle-orm";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { consumeAuthToken, sendEmailVerificationLink, sendPasswordResetLink } from "@/lib/auth/email-links";
-import { createSession, destroySession, getAnySessionUser, landingPathFor, type Audience } from "@/lib/auth/session";
+import { linkWithinHourlyLimit, SIGNUP_COOKIE, sendEmailVerificationLink, sendPasswordResetLink, sendVerificationEmail } from "@/lib/auth/email-links";
+import { currentClaims, destroySession, enterArea, getAnySessionUser, landingPathFor, type Audience } from "@/lib/auth/session";
 import { ipRateLimited } from "@/lib/security/ip-limit";
 import { logError } from "@/lib/domain/log";
 import { alertTeam } from "@/lib/notify";
 import { TURNSTILE_ERROR, turnstileOk } from "@/lib/security/turnstile";
 import { db } from "@/lib/db/client";
-import { auditLogs, authTokens, oauthAccounts, sessions, users } from "@/lib/db/schema";
+import { auditLogs, oauthAccounts, users } from "@/lib/db/schema";
 import { normalizeEmail } from "@/lib/domain/otp";
 import { LEGAL_VERSION } from "@/lib/domain/legal";
-import { burnPasswordCheck, hashPassword, PASSWORD_MAX, passwordProblem, verifyPassword } from "@/lib/domain/password";
+import { PASSWORD_MAX, passwordProblem } from "@/lib/domain/password";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { supabaseServer } from "@/lib/supabase/server";
 
-export type AuthResult = { ok: false; error: string; field?: "name" | "email" | "password" };
-/** La creazione dell'account ha in più la spunta su Termini e privacy. */
-export type SignUpResult = AuthResult | { ok: false; error: string; field: "terms" };
+/** `devLink`: in sviluppo e sul sito di prova, il link di conferma rimandato (l'email non parte davvero). */
+export type AuthResult = { ok: false; error: string; field?: "name" | "email" | "password"; devLink?: string };
+/** La creazione dell'account ha in più la spunta su Termini e privacy; se va bene si aspetta la conferma dell'email. */
+export type SignUpResult = AuthResult | { ok: false; error: string; field: "terms"; devLink?: undefined } | { ok: true; email: string; devLink?: string };
 
 /** Anti forza bruta per email: oltre 10 password sbagliate in 15 minuti l'accesso si ferma. */
 const FAILED_LIMIT = { attempts: 10, minutes: 15 };
+const UNAVAILABLE = "Accesso non disponibile in questo momento. Riprova tra qualche minuto.";
 
 async function recentFailures(email: string) {
   const since = new Date(Date.now() - FAILED_LIMIT.minutes * 60_000);
@@ -36,6 +41,17 @@ function parseEmail(raw: string) {
   return parsed.success ? parsed.data : null;
 }
 
+/** Il browser che conosce la password dell'account: chi conferma l'email da qui entra subito (/accedi/conferma-email). */
+async function markSignupBrowser(userId: string) {
+  (await cookies()).set(SIGNUP_COOKIE, userId, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/accedi",
+    maxAge: 24 * 3600,
+  });
+}
+
 export async function signIn(rawEmail: string, password: string, next?: string, audience: Audience = "client"): Promise<AuthResult> {
   const email = parseEmail(rawEmail);
   if (!email) return { ok: false, error: "Controlla l'indirizzo email", field: "email" };
@@ -46,13 +62,30 @@ export async function signIn(rawEmail: string, password: string, next?: string, 
     return { ok: false, error: `Troppi tentativi sbagliati. Riprova tra ${FAILED_LIMIT.minutes} minuti.` };
   }
 
-  const [user] = await db.select({ id: users.id, passwordHash: users.passwordHash }).from(users).where(eq(users.email, email)).limit(1);
-  // Stesso tempo e stesso messaggio se l'email non esiste o non ha password: niente indizi su chi è iscritto.
-  const valid = user?.passwordHash ? await verifyPassword(password, user.passwordHash) : await burnPasswordCheck(password);
-  if (!user || !valid) {
+  const previous = await currentClaims();
+  const { data, error } = await (await supabaseServer()).auth.signInWithPassword({ email, password });
+
+  if (error?.code === "email_not_confirmed") {
+    // Password giusta, email mai confermata: si rimanda il link (al massimo 3 all'ora) e si entra dopo averlo aperto.
+    const [user] = await db.select({ id: users.id, name: users.name }).from(users).where(eq(users.email, email)).limit(1);
+    if (!user) return { ok: false, error: UNAVAILABLE };
+    await markSignupBrowser(user.id);
+    const { devLink } = await sendEmailVerificationLink({ id: user.id, email, name: user.name }, audience, next).catch((e) => {
+      logError("[auth] link di conferma non rimandato:", e);
+      return { devLink: undefined };
+    });
+    return { ok: false, error: "Prima conferma la tua email: ti abbiamo mandato di nuovo il link. Aprilo per entrare.", devLink };
+  }
+  if (error && error.code !== "invalid_credentials") {
+    if (error.status === 429) return { ok: false, error: "Troppi tentativi da questo dispositivo. Riprova tra qualche minuto." };
+    logError("[auth] accesso con password non riuscito:", error);
+    return { ok: false, error: UNAVAILABLE };
+  }
+  if (error || !data.session) {
     await db.insert(auditLogs).values({ actor: email, action: "auth.login_failed", entity: "login", entityId: email });
     // Con questo errore l'accesso all'email si ferma: il team lo sa subito, può essere un attacco (al massimo un'email ogni 10 minuti).
     if (failures + 1 === FAILED_LIMIT.attempts) {
+      const [user] = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
       await alertTeam(
         "Accesso bloccato per troppe password sbagliate",
         `${FAILED_LIMIT.attempts} password sbagliate in ${FAILED_LIMIT.minutes} minuti per ${email}${user ? "" : " (nessun account con questa email)"}: accesso fermo per ${FAILED_LIMIT.minutes} minuti.\n\nSe arrivano molti avvisi così, controllare il Firewall di Vercel (DEPLOY.md, \"Sicurezza: protezione da flood e DDoS\").`,
@@ -60,8 +93,8 @@ export async function signIn(rawEmail: string, password: string, next?: string, 
     }
     return { ok: false, error: "Email o password non corretti" };
   }
-  await createSession(user.id, audience);
-  redirect(await landingPathFor(user.id, audience, next));
+  await enterArea(audience, data.session.access_token, previous);
+  redirect(await landingPathFor(data.user.id, audience, next));
 }
 
 export async function signUp(
@@ -83,24 +116,46 @@ export async function signUp(
   if (await ipRateLimited("signup", 20, 60)) return { ok: false, error: "Troppi tentativi da questo dispositivo. Riprova tra qualche minuto." };
   if (!(await turnstileOk(turnstileToken))) return { ok: false, error: TURNSTILE_ERROR };
 
-  const [existing] = await db.select({ id: users.id, passwordHash: users.passwordHash }).from(users).where(eq(users.email, email)).limit(1);
+  const exists: AuthResult = { ok: false, error: "Esiste già un account con questa email: accedi", field: "email" };
+  const [existing] = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
   if (existing) {
-    // Un account nato con Google/Apple non riceve una password da chi non ha dimostrato di possedere l'email.
-    const [social] = existing.passwordHash
-      ? []
-      : await db.select({ provider: oauthAccounts.provider }).from(oauthAccounts).where(eq(oauthAccounts.userId, existing.id)).limit(1);
-    const via = social ? ` con ${social.provider === "google" ? "Google" : "Apple"}` : "";
-    return { ok: false, error: `Esiste già un account con questa email: accedi${via}`, field: "email" };
+    // Chi è nato con Google lo ritrova con Google.
+    const [social] = await db.select({ provider: oauthAccounts.provider }).from(oauthAccounts).where(eq(oauthAccounts.userId, existing.id)).limit(1);
+    return social ? { ...exists, error: `Esiste già un account con questa email: accedi con ${social.provider === "google" ? "Google" : "Apple"}` } : exists;
   }
 
-  const passwordHash = await hashPassword(password);
-  const [created] = await db.insert(users).values({ email, name, passwordHash }).onConflictDoNothing().returning({ id: users.id });
-  if (!created) return { ok: false, error: "Esiste già un account con questa email: accedi", field: "email" };
-  await db.insert(auditLogs).values({ actor: email, action: "auth.signup", entity: "user", entityId: created.id, data: { terms: LEGAL_VERSION } });
-  // Un intoppo del provider email non deve bloccare la registrazione: il link si può rimandare dall'area personale.
-  await sendEmailVerificationLink({ id: created.id, email, name }).catch((e) => logError("[auth] email di conferma non inviata:", e));
-  await createSession(created.id, audience);
-  redirect(await landingPathFor(created.id, audience, next));
+  const admin = supabaseAdmin();
+  if (!admin) return { ok: false, error: UNAVAILABLE };
+  // Un utente di Supabase con questa email ma senza la nostra riga in users non è nato dal sito: qualcuno può averlo
+  // creato direttamente su Supabase (la chiave pubblica è nel browser) con una password sua, che la registrazione
+  // lascerebbe valida. Si cancella e si ricrea con la password di chi si registra adesso.
+  const orphans = await db.execute<{ id: string }>(sql`select id from auth.users where lower(email) = ${email}`);
+  for (const { id } of orphans) {
+    const { error: removeError } = await admin.auth.admin.deleteUser(id);
+    if (removeError) {
+      logError("[auth] utente di Supabase senza account non cancellato:", removeError);
+      return { ok: false, error: UNAVAILABLE };
+    }
+  }
+  // L'utente nasce in Supabase non confermato, con la password scelta: si entra solo dopo aver aperto il link.
+  const { data, error } = await admin.auth.admin.generateLink({ type: "signup", email, password, options: { data: { name } } });
+  if (error?.code === "email_exists") return exists;
+  if (error) {
+    logError("[auth] registrazione non riuscita:", error);
+    return { ok: false, error: UNAVAILABLE };
+  }
+  const id = data.user.id;
+  const [created] = await db.insert(users).values({ id, email, name }).onConflictDoNothing().returning({ id: users.id });
+  if (!created) return exists;
+  await db.insert(auditLogs).values({ actor: email, action: "auth.signup", entity: "user", entityId: id, data: { terms: LEGAL_VERSION } });
+  await markSignupBrowser(id);
+  await linkWithinHourlyLimit(id, "email_verify");
+  // Un intoppo del provider email non blocca la registrazione: al primo accesso il link si rimanda.
+  const { devLink } = await sendVerificationEmail({ id, email, name }, data.properties.hashed_token, audience, next).catch((e) => {
+    logError("[auth] email di conferma non inviata:", e);
+    return { devLink: undefined };
+  });
+  return { ok: true, email, devLink };
 }
 
 /** Esce dall'accesso clienti (Area cliente). */
@@ -131,23 +186,29 @@ export async function requestPasswordReset(rawEmail: string, turnstileToken?: st
 export async function resetPassword(token: string, password: string, audience: Audience = "client"): Promise<AuthResult> {
   const problem = passwordProblem(password);
   if (problem) return { ok: false, error: problem, field: "password" };
-  const passwordHash = await hashPassword(password);
-  const userId = await db.transaction(async (tx) => {
-    const id = await consumeAuthToken(tx, token, "password_reset");
-    if (!id) return null;
-    // Chi apre il link dimostra di avere l'email: la consideriamo confermata.
-    await tx.update(users).set({ passwordHash, emailVerifiedAt: sql`coalesce(${users.emailVerifiedAt}, now())` }).where(eq(users.id, id));
-    await tx.delete(sessions).where(eq(sessions.userId, id));
-    // Anche gli altri link di recupero ancora aperti smettono di valere: la password è appena cambiata.
-    await tx
-      .update(authTokens)
-      .set({ usedAt: new Date() })
-      .where(and(eq(authTokens.userId, id), eq(authTokens.purpose, "password_reset"), isNull(authTokens.usedAt)));
-    await tx.insert(auditLogs).values({ actor: id, action: "auth.password_reset", entity: "user", entityId: id });
-    return id;
+  const admin = supabaseAdmin();
+  if (!admin) return { ok: false, error: UNAVAILABLE };
+  const previous = await currentClaims();
+  const supabase = await supabaseServer();
+  const { data, error } = await supabase.auth.verifyOtp({ type: "recovery", token_hash: token });
+  if (error || !data.user?.email) return { ok: false, error: "Il link non è più valido: chiedine uno nuovo." };
+  const { id: userId, email } = data.user;
+  // Dall'amministrazione: niente rifiuto "uguale a quella di prima", che costringerebbe a chiedere un altro link.
+  // Supabase chiude tutte le sessioni dell'account, anche quella appena aperta dal link: si rientra con la password nuova.
+  const { error: updateError } = await admin.auth.admin.updateUserById(userId, { password });
+  const { data: signedIn, error: signInError } = updateError ? { data: null, error: updateError } : await supabase.auth.signInWithPassword({ email, password });
+  if (signInError || !signedIn?.session) {
+    logError("[auth] nuova password non salvata:", signInError);
+    // La sessione aperta dal link non deve restare: niente area aperta, ma neanche un accesso a metà.
+    await supabase.auth.signOut({ scope: "local" }).catch(() => {});
+    return { ok: false, error: UNAVAILABLE };
+  }
+  await db.transaction(async (tx) => {
+    // Chi apre il link dimostra di avere l'email: la consideriamo confermata (Supabase fa lo stesso).
+    await tx.update(users).set({ emailVerifiedAt: sql`coalesce(${users.emailVerifiedAt}, now())` }).where(eq(users.id, userId));
+    await tx.insert(auditLogs).values({ actor: userId, action: "auth.password_reset", entity: "user", entityId: userId });
   });
-  if (!userId) return { ok: false, error: "Il link non è più valido: chiedine uno nuovo." };
-  await createSession(userId, audience);
+  await enterArea(audience, signedIn.session.access_token, previous);
   redirect(await landingPathFor(userId, audience));
 }
 

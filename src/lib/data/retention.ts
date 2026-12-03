@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, isNotNull, like, lt, ne, or } from "drizzle-orm";
+import { and, eq, isNotNull, like, lt, ne, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { auditLogs, authTokens, leads, otpCodes, partnerViews, profileEvents, sessions, supportTickets } from "@/lib/db/schema";
 
@@ -55,6 +55,10 @@ export async function applyRetention(now = new Date()) {
   // (servono solo a contare una visita al giorno, e il sale di quei giorni è già cancellato).
   const twoDaysAgo = new Date(now.getTime() - 2 * 24 * 3600_000);
   await db.delete(sessions).where(lt(sessions.expiresAt, now));
+  // Sessioni di Supabase Auth oltre i 30 giorni: il cookie dell'area dura 30 giorni dall'accesso, poi non servono più.
+  // (Il server di prova di Kali non ha lo schema auth.)
+  const [{ hasAuth }] = await db.execute<{ hasAuth: boolean }>(sql`select to_regclass('auth.sessions') is not null as "hasAuth"`);
+  if (hasAuth) await db.execute(sql`delete from auth.sessions where created_at < ${now.toISOString()}::timestamptz - interval '30 days'`);
   await db.delete(otpCodes).where(lt(otpCodes.expiresAt, twoDaysAgo));
   await db.delete(authTokens).where(lt(authTokens.expiresAt, twoDaysAgo));
   await db.delete(partnerViews).where(lt(partnerViews.expiresAt, twoDaysAgo));

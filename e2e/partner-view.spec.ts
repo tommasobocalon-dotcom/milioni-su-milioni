@@ -1,9 +1,13 @@
 import { expect, test } from "@playwright/test";
+import { ownIp } from "./client-ip";
+import { passAdminMfa } from "./admin-mfa";
 
 /*
  * "Vedi come l'azienda" (PRD §10): dal gestionale il team apre l'Area Partner di un'azienda in sola lettura.
  * Solo letture: non cambia niente di Rossi Impianti.
  */
+
+test.use(ownIp());
 
 test("il team vede l'Area Partner di un'azienda in sola lettura, poi esce", async ({ page, request }) => {
   await page.goto("/admin/accedi");
@@ -12,7 +16,7 @@ test("il team vede l'Area Partner di un'azienda in sola lettura, poi esce", asyn
   await page.getByRole("textbox", { name: /^Email/ }).fill("admin@gecoitalia.it");
   await page.getByLabel(/^Password/).fill("geco-demo-2026");
   await page.getByRole("button", { name: "Entra nel gestionale" }).click();
-  await page.waitForURL(/\/admin$/);
+  await passAdminMfa(page);
   await page.goto("/admin/partner?q=Rossi");
   await page.getByRole("link", { name: /Rossi Impianti/ }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: "Rossi Impianti" })).toBeVisible();

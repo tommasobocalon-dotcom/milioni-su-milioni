@@ -1,4 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { ownIp } from "./client-ip";
+
+test.use(ownIp());
 
 test("il filtro Zona propone tutti i comuni e le province del Veneto e filtra per provincia", async ({ page }) => {
   await page.goto("/trova-professionista");

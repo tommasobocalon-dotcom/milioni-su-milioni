@@ -1,5 +1,9 @@
 import { expect, test } from "@playwright/test";
+import { ownIp } from "./client-ip";
 import { verifyPartner } from "./verify-partner";
+import { confirmEmail } from "./confirm-email";
+
+test.use(ownIp());
 
 test("un'azienda si registra, la scheda resta nascosta fino all'attivazione del piano e alla verifica del team", async ({ page, request, browser }) => {
   const email = `nuovo.partner.${Date.now()}@example.com`;
@@ -15,6 +19,7 @@ test("un'azienda si registra, la scheda resta nascosta fino all'attivazione del 
   await page.getByLabel(/^Password/).fill("password-di-prova-2026");
   await page.getByLabel(/^Accetto i termini/).check();
   await page.getByRole("button", { name: "Continua con i dati dell'attività" }).click();
+  await confirmEmail(page);
   await expect(page).toHaveURL(/\/registrazione-partner$/);
   await expect(page.getByText(email)).toBeVisible();
 
@@ -86,6 +91,7 @@ test("un'agenzia appena registrata compare in Trova casa solo dopo l'attivazione
   await page.getByLabel(/^Password/).fill("password-di-prova-2026");
   await page.getByLabel(/^Accetto i termini/).check();
   await page.getByRole("button", { name: "Continua con i dati dell'attività" }).click();
+  await confirmEmail(page);
   await expect(page).toHaveURL(/\/registrazione-partner$/);
   await page.getByLabel(/^Cosa fai/).selectOption({ label: "Agenzia immobiliare" });
   await page.getByLabel(/^Nome sulla scheda/).fill("Immobiliare Berica Prova");

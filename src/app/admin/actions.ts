@@ -7,7 +7,7 @@ import { z } from "zod";
 import { signIn } from "@/app/accedi/actions";
 import { destroySession, requireAdmin } from "@/lib/auth/session";
 import { db } from "@/lib/db/client";
-import { auditLogs, leadEvents, leads, partners, provinces, subscriptions, supportMessages, supportTickets } from "@/lib/db/schema";
+import { auditLogs, leadEvents, leads, partnerMembers, partners, provinces, subscriptions, supportMessages, supportTickets } from "@/lib/db/schema";
 
 import { accountStatusFrom, listingStatus } from "@/lib/domain/billing";
 import { REPORT_REASONS } from "@/lib/domain/lead-rules";
@@ -185,6 +185,28 @@ export async function setVerificationAction(partnerId: string, formData: FormDat
     return true;
   });
   if (done) await refreshPartnerPages(partnerId);
+}
+
+/**
+ * Telefono perso: il team toglie la verifica in due passaggi a una persona dell'azienda, dopo averne controllato
+ * l'identità (procedura con l'assistenza, PIANO-SUPABASE-AUTH.md fase 6). Al prossimo accesso entra con la sola password
+ * e può riattivarla. Le sessioni aperte si chiudono.
+ */
+export async function resetMfaAction(partnerId: string, userId: string) {
+  const admin = await requireAdmin();
+  if (!Id.safeParse(partnerId).success || !Id.safeParse(userId).success) return;
+  const done = await db.transaction(async (tx) => {
+    const [member] = await tx
+      .select({ userId: partnerMembers.userId })
+      .from(partnerMembers)
+      .where(and(eq(partnerMembers.partnerId, partnerId), eq(partnerMembers.userId, userId)));
+    if (!member) return false;
+    await tx.execute(sql`delete from auth.mfa_factors where user_id = ${userId}`);
+    await tx.execute(sql`delete from auth.sessions where user_id = ${userId}`);
+    await tx.insert(auditLogs).values({ actor: admin.email, action: "user.mfa_reset", entity: "user", entityId: userId, data: { partnerId } });
+    return true;
+  });
+  if (done) revalidatePath(`/admin/partner/${partnerId}`);
 }
 
 /**

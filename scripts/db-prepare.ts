@@ -16,7 +16,7 @@ export async function prepareDatabase() {
     await seed(db);
     console.log("[db] tabelle create e dati di esempio caricati");
   } else {
-    await seedAuthAccounts();
+    await seedAuthAccounts(db);
   }
   await sql.end();
 }

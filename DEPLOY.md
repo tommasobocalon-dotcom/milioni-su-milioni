@@ -26,6 +26,30 @@ Come funziona la protezione: [src/proxy.ts](src/proxy.ts) legge la variabile `SI
 > ruolo `geco_partner` creato prima), cron del vecchio progetto spento.
 > I passi qui sotto servono solo per un nuovo ambiente.
 
+> **Accessi con Supabase Auth** (fasi 3-4 di PIANO-SUPABASE-AUTH.md, 2/12/2026; online alla fase 10). Prima di
+> pubblicare il codice nuovo servono, oltre alle variabili sopra:
+> - su Vercel `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` e `SUPABASE_SECRET_KEY` (Supabase →
+>   Project Settings → API Keys; la chiave segreta senza `NEXT_PUBLIC_`);
+> - in Supabase → Authentication → Sign In / Providers → Email: **Confirm email** attivo (si entra solo dopo la conferma);
+> - in Supabase l'opzione per l'IP inoltrato (`Sb-Forwarded-For`, Authentication → Rate Limits o Management API):
+>   tutte le chiamate partono dai server di Vercel, senza questa opzione i limiti per IP di Supabase (accessi, link)
+>   varrebbero per tutti i visitatori insieme;
+> - Authentication → URL Configuration: Site URL `https://gecoitalia.it`, redirect `https://gecoitalia.it/**` e
+>   `https://admin.gecoitalia.it/**`. Le email di conferma e recupero le manda il sito (Brevo), non Supabase.
+> - Authentication → Sign In / Providers → **Google** attivo, con ID client e segreto di Google (gli stessi di
+>   `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`); su Google Cloud Console, nel client OAuth, l'URI di reindirizzamento
+>   `https://jemsdfbpwuacfatququz.supabase.co/auth/v1/callback`.
+> - Authentication → Multi-Factor: **TOTP** attivo (verifica in due passaggi, obbligatoria per il gestionale).
+> - Consigliato: Authentication → JWT Keys, passare alle chiavi asimmetriche (ES256). Con la vecchia chiave condivisa
+>   ogni lettura della sessione chiede conferma a Supabase in rete; con le chiavi asimmetriche si verifica sul server.
+> - **Prima** del rilascio (il sito di prima ignora gli utenti di Supabase, quindi non dà fastidio), una volta:
+>   `npx tsx scripts/auth-import-users.ts` (prova) e poi con `--applica` (se segnala conflitti o errori esce con codice
+>   1: sistemarli prima di pubblicare), con
+>   `DATABASE_URL`, `NEXT_PUBLIC_SUPABASE_URL` e `SUPABASE_SECRET_KEY` di produzione: crea in Supabase Auth gli utenti
+>   che c'erano già (stesso id, senza password: entrano con "Password dimenticata"). Gli amministratori al primo
+>   accesso attivano la verifica in due passaggi. Sul sito di prova (`DEMO_MODE=1`) aggiungere `--account-prova`:
+>   rimette all'account azienda di esempio la password mostrata nella pagina di accesso (mai sul sito pubblico).
+
 1. Vai su https://supabase.com e accedi con **GitHub** (lo stesso account del repository).
 2. **New project**:
    - Name: `geco-prova`
@@ -38,7 +62,7 @@ Come funziona la protezione: [src/proxy.ts](src/proxy.ts) legge la variabile `SI
    ```
    Sostituisci `[YOUR-PASSWORD]` (parentesi comprese) con la password del punto 2. Questa stringa è il valore di `DATABASE_URL`.
 
-Non serve creare tabelle a mano: le crea Vercel al primo deploy (vedi [vercel.json](vercel.json): migrazioni, poi dati di esempio se il database è vuoto, poi build).
+Non serve creare tabelle a mano: le crea Vercel al primo deploy (vedi [vercel.json](vercel.json): migrazioni, poi build). I dati di esempio online non si caricano più dal deploy (dal 16/11/2026): per un ambiente di prova nuovo lancia una volta `npm run db:seed` con la `DATABASE_URL` di Supabase.
 
 ## Passo 2 — Preparare i segreti
 
@@ -72,13 +96,16 @@ tommaso:Xk3...,cliente:Pq9...,socio:Lm2...
    | Nome | Valore |
    |---|---|
    | `DATABASE_URL` | URI di Supabase del passo 1 |
+   | `NEXT_PUBLIC_SUPABASE_URL` | Supabase → Project Settings → API: `https://<ref>.supabase.co` |
+   | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase → Project Settings → API Keys, chiave pubblicabile |
+   | `SUPABASE_SECRET_KEY` | stessa pagina, chiave segreta (mai con `NEXT_PUBLIC_`) |
    | `OTP_PEPPER` | segreto del passo 2 |
    | `APP_URL` | `https://gecoitalia.it` |
    | `EMAIL_PROVIDER` | `console` |
    | `SITE_ACCESS` | accessi del team del passo 2 |
    | `DEMO_MODE` | `1` |
 
-5. **Deploy**. La prima build dura qualche minuto: crea le tabelle su Supabase, carica i dati di esempio e compila il sito.
+5. **Deploy**. La prima build dura qualche minuto: crea le tabelle su Supabase e compila il sito.
 6. Al termine, apri l'indirizzo `https://<nome-progetto>.vercel.app` che Vercel ti mostra. Il browser deve chiedere nome e password: inserisci uno degli accessi di `SITE_ACCESS`.
 
 Da qui in poi **ogni `git push` su `main` pubblica automaticamente** una nuova versione. Le migrazioni vengono applicate a ogni deploy.
@@ -125,7 +152,8 @@ Quando su Vercel `admin.gecoitalia.it` risulta **Valid Configuration**, apri htt
 - **iPhone (Safari):** tasto **Condividi** → **Aggiungi alla schermata Home**.
 
 Note:
-- L'accesso al gestionale è separato da quello del sito: si entra con email e password dalla sua pagina (`/admin/accedi`). Google e Apple lì non ci sono: chi ha un account nato con Google si crea una password con *Password dimenticata?*.
+- L'accesso al gestionale è separato da quello del sito: si entra con email e password dalla sua pagina (`/admin/accedi`). Google lì non c'è: chi ha un account nato con Google si crea una password con *Password dimenticata?*.
+- Il gestionale chiede sempre la **verifica in due passaggi** (app di autenticazione, es. Google Authenticator): al primo accesso si attiva scansionando il QR. Telefono perso: per i titolari la toglie il team dalla scheda dell'azienda nel gestionale; per un amministratore, un altro amministratore nel SQL Editor di Supabase: `delete from auth.mfa_factors where user_id = (select id from auth.users where email = '<email>');`.
 - Chi è amministratore e accede **sul sito** resta lì un utente normale: il gestionale si apre solo dal suo indirizzo.
 
 ## Passo 5 — Dare l'accesso al team
@@ -133,16 +161,15 @@ Note:
 Manda a ogni persona:
 - il link https://gecoitalia.it;
 - il **suo** nome e la **sua** password (finestra del browser "Accedi");
-- per provare l'Area Partner: l'account di prova mostrato nella pagina **Accedi**;
+- per provare l'Area Partner: l'account di prova mostrato nella pagina **Accedi** (dopo il passaggio a Supabase Auth funziona solo se lo script d'import è stato lanciato con `--account-prova`, vedi passo 1);
 - per provare una richiesta di contatto: il codice compare a schermo, non serve una casella email vera.
 
 **Aggiungere o togliere una persona:** su Vercel modifica `SITE_ACCESS` (Settings → Environment Variables), poi **Deployments → ⋯ → Redeploy** sull'ultimo deploy. Le variabili cambiate valgono solo dopo un nuovo deploy.
 
 ## Cosa non funziona ancora sul sito di prova
 
-- **Caricamento foto** (logo, portfolio, foto profilo): in locale le foto vanno su disco, ma su Vercel il disco è di sola lettura. Serve Supabase Storage.
 - **Le email** non partono finché `EMAIL_PROVIDER` resta `console`: i codici delle richieste compaiono a schermo (`DEMO_MODE`). Per l'invio vero vedi "Email con Brevo".
-- **Accesso con Google/Apple**: funziona solo dopo aver inserito le variabili `GOOGLE_*` / `APPLE_*` su Vercel, con URI di ritorno `https://gecoitalia.it/auth/google/callback` e `https://gecoitalia.it/auth/apple/callback`.
+- **Accesso con Google**: dal 2/12/2026 lo gestisce Supabase Auth. Si attiva nel pannello di Supabase (Authentication → Sign In / Providers → Google, con ID client e segreto di Google); su Google Cloud Console l'URI di reindirizzamento autorizzato è `https://jemsdfbpwuacfatququz.supabase.co/auth/v1/callback`. Le variabili `GOOGLE_*` su Vercel non servono più. Apple non c'è (serve l'Apple Developer Program).
 - **Pagamenti Stripe**: spenti finché non imposti le variabili `STRIPE_*` (vedi sotto); fino ad allora piani e pacchetti si attivano senza pagamento (solo sito di prova).
 - **Email vere e antispam Turnstile**: spenti finché non imposti le chiavi, passo passo in [ATTIVAZIONE-SERVIZI.md](ATTIVAZIONE-SERVIZI.md).
 - I dati sono **di esempio** (partner inventati): vanno bene finché il sito è riservato al team, **non al lancio** (PRD §5.6).

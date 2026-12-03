@@ -1,8 +1,11 @@
 ﻿import { expect, test } from "@playwright/test";
+import { ownIp } from "./client-ip";
 
 // Telefono ed email diversi a ogni esecuzione, altrimenti la regola anti-duplicati (30 giorni) scatta.
 const phone = () => `347 ${Math.floor(1_000_000 + Math.random() * 8_999_999)}`;
 const email = () => `prova.e2e+${Date.now()}@example.com`;
+
+test.use(ownIp());
 
 test("un cliente invia una richiesta verificata con OTP a un idraulico", async ({ page }) => {
   await page.goto("/professionisti/padova/idraulico/rossi-impianti");

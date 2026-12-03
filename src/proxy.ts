@@ -3,6 +3,7 @@ import { routeByHost } from "@/lib/domain/admin-host";
 import { isImpossiblePath } from "@/lib/domain/probe-path";
 import { VISITOR_COOKIE } from "@/lib/domain/ranking";
 import { hasSiteAccess, parseSiteAccess } from "@/lib/domain/site-access";
+import { forwardedIp, supabaseWithCookies } from "@/lib/supabase/ssr";
 
 const WEBHOOKS = new Set(["/api/stripe/webhook", "/api/assistenza/email", "/api/cron/esito-richieste"]);
 
@@ -10,7 +11,7 @@ const WEBHOOKS = new Set(["/api/stripe/webhook", "/api/assistenza/email", "/api/
  * Sito di prova visibile solo al team: con SITE_ACCESS impostata ogni richiesta chiede nome e password.
  * Con ADMIN_URL il gestionale vive solo sul suo indirizzo (es. admin.gecoitalia.it) e sparisce dal sito.
  */
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   // Stripe, il provider email e il cron di Vercel non conoscono le credenziali del team: hanno firma o token propri (route.ts).
   if (WEBHOOKS.has(request.nextUrl.pathname)) return NextResponse.next();
   // Indirizzi che nessuna pagina può avere (/.git/HEAD, /CVS/Root…): 404 vero, prima dello streaming che parte col 200.
@@ -38,11 +39,29 @@ export function proxy(request: NextRequest) {
 
   // Id casuale della visita: ogni visitatore vede le aziende di pari grado in un ordine suo (ranking.ts).
   // Cookie di sessione tecnico: scade alla chiusura del browser, non identifica la persona.
-  if (request.cookies.has(VISITOR_COOKIE)) return NextResponse.next();
-  const visitor = crypto.randomUUID();
-  request.cookies.set(VISITOR_COOKIE, visitor);
-  const response = NextResponse.next({ request });
-  response.cookies.set(VISITOR_COOKIE, visitor, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/" });
+  const visitor = request.cookies.has(VISITOR_COOKIE) ? null : crypto.randomUUID();
+  if (visitor) request.cookies.set(VISITOR_COOKIE, visitor);
+  let response = NextResponse.next({ request });
+
+  // Sessione di Supabase Auth: il token dura un'ora e le pagine non possono riscrivere i cookie, quindi il rinnovo
+  // si fa qui, prima che le pagine leggano la sessione (getClaims verifica la firma e, se serve, rinnova).
+  if (process.env.NEXT_PUBLIC_SUPABASE_URL && request.cookies.getAll().some((c) => c.name.startsWith("sb-"))) {
+    const supabase = supabaseWithCookies(
+      {
+        getAll: () => request.cookies.getAll(),
+        setAll: (list, headers) => {
+          for (const { name, value } of list) request.cookies.set(name, value);
+          response = NextResponse.next({ request });
+          for (const { name, value, options } of list) response.cookies.set(name, value, options);
+          for (const [key, value] of Object.entries(headers ?? {})) response.headers.set(key, value);
+        },
+      },
+      forwardedIp(request.headers),
+    );
+    await supabase.auth.getClaims();
+  }
+
+  if (visitor) response.cookies.set(VISITOR_COOKIE, visitor, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/" });
   return response;
 }
 

@@ -1,70 +1,76 @@
 import "server-only";
-import { and, count, eq, gt, isNull } from "drizzle-orm";
+import { and, count, eq, gt, sql } from "drizzle-orm";
 import { db } from "@/lib/db/client";
-import { authTokens, users } from "@/lib/db/schema";
+import { auditLogs, users } from "@/lib/db/schema";
 import type { Audience } from "@/lib/auth/session";
-import { AUTH_TOKEN_TTL_MINUTES, authTokenUsable, hashAuthToken, newAuthToken, type AuthTokenPurpose } from "@/lib/domain/auth-token";
 import { sendEmail, showDevLinks } from "@/lib/notify";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+
+/**
+ * Link via email con i token di Supabase Auth (`generateLink`): Supabase non manda niente, le email sono nostre
+ * (testi in italiano, Brevo, link a schermo in sviluppo). Nell'indirizzo va `hashed_token`, che le nostre pagine
+ * passano a `verifyOtp`. Ogni nuovo link dello stesso tipo annulla il precedente. Piano in PIANO-SUPABASE-AUTH.md.
+ */
+
+/**
+ * Cookie del browser in cui si è scelta la password (registrazione o accesso con email non confermata), con l'id
+ * dell'utente: chi conferma l'email da lì entra subito, da un altro browser deve scegliere la password.
+ */
+export const SIGNUP_COOKIE = "geco_iscrizione";
 
 /** Massimo di link dello stesso tipo per persona in un'ora: niente caselle email bombardate. */
 const PER_HOUR = 3;
+const ACTION = { email_verify: "auth.link_email_verify", password_reset: "auth.link_password_reset" } as const;
 
 const appUrl = () => process.env.APP_URL ?? "http://localhost:3000";
+const areaParam = (audience: Audience) => (audience === "business" ? "&per=azienda" : "");
 
-/** Crea un link monouso; null se ne sono già partiti troppi nell'ultima ora. */
-async function issue(userId: string, purpose: AuthTokenPurpose): Promise<string | null> {
-  const [row] = await db
-    .select({ n: count() })
-    .from(authTokens)
-    .where(and(eq(authTokens.userId, userId), eq(authTokens.purpose, purpose), gt(authTokens.createdAt, new Date(Date.now() - 3600_000))));
-  if ((row?.n ?? 0) >= PER_HOUR) return null;
-  const { token, hash } = newAuthToken();
-  await db.insert(authTokens).values({
-    id: hash,
-    userId,
-    purpose,
-    expiresAt: new Date(Date.now() + AUTH_TOKEN_TTL_MINUTES[purpose] * 60_000),
-  });
-  return token;
+function admin() {
+  const a = supabaseAdmin();
+  if (!a) throw new Error("Supabase Auth non configurato");
+  return a;
 }
 
-/** Il link è ancora buono? Serve per mostrare il modulo o l'avviso "link scaduto" prima di usarlo. */
-export async function authTokenValid(token: string, purpose: AuthTokenPurpose): Promise<boolean> {
+/** Vero se si può mandare un altro link di questo tipo (e lo registra); falso oltre il limite dell'ora. */
+export async function linkWithinHourlyLimit(userId: string, purpose: keyof typeof ACTION): Promise<boolean> {
   const [row] = await db
-    .select({ expiresAt: authTokens.expiresAt, usedAt: authTokens.usedAt })
-    .from(authTokens)
-    .where(and(eq(authTokens.id, hashAuthToken(token)), eq(authTokens.purpose, purpose)))
-    .limit(1);
-  return row ? authTokenUsable(row) : false;
+    .select({ n: count() })
+    .from(auditLogs)
+    .where(and(eq(auditLogs.entity, "user"), eq(auditLogs.entityId, userId), eq(auditLogs.action, ACTION[purpose]), gt(auditLogs.createdAt, new Date(Date.now() - 3600_000))));
+  if ((row?.n ?? 0) >= PER_HOUR) return false;
+  await db.insert(auditLogs).values({ actor: userId, action: ACTION[purpose], entity: "user", entityId: userId });
+  return true;
 }
 
 /**
- * Usa il link una volta sola, in modo atomico: due clic contemporanei non passano entrambi.
- * Restituisce l'utente, o null se il link non esiste, è scaduto o è già stato usato.
+ * Il link di recupero è ancora buono? Serve per mostrare il modulo o l'avviso "link scaduto" prima di usarlo (usarlo
+ * lo consuma). Legge il token che Supabase tiene in auth.one_time_tokens: vale un'ora (otp_expiry).
  */
-export async function consumeAuthToken(
-  tx: Pick<typeof db, "update">,
-  token: string,
-  purpose: AuthTokenPurpose,
-): Promise<string | null> {
-  const [row] = await tx
-    .update(authTokens)
-    .set({ usedAt: new Date() })
-    .where(and(eq(authTokens.id, hashAuthToken(token)), eq(authTokens.purpose, purpose), isNull(authTokens.usedAt), gt(authTokens.expiresAt, new Date())))
-    .returning({ userId: authTokens.userId });
-  return row?.userId ?? null;
+export async function recoveryTokenValid(tokenHash: string): Promise<boolean> {
+  const rows = await db.execute(
+    sql`select 1 from auth.one_time_tokens where token_hash = ${tokenHash} and token_type = 'recovery_token' and created_at > (now() at time zone 'utc') - interval '1 hour'`,
+  );
+  return rows.length > 0;
 }
 
 /** Per lo sviluppo e il sito di prova: il link da mostrare a schermo, visto che l'email non parte davvero. */
 export type DevLink = { devLink?: string };
 
+/** Link di recupero (Supabase) per un utente: null se ne sono già partiti troppi nell'ultima ora. */
+async function recoveryPath(userId: string, email: string, audience: Audience): Promise<string | null> {
+  if (!(await linkWithinHourlyLimit(userId, "password_reset"))) return null;
+  const { data, error } = await admin().auth.admin.generateLink({ type: "recovery", email });
+  if (error) throw error;
+  return `/accedi/nuova-password?token=${data.properties.hashed_token}${areaParam(audience)}`;
+}
+
 /** `audience`: da quale accesso è partita la richiesta; dopo la nuova password si entra nella stessa area. */
 export async function sendPasswordResetLink(email: string, audience: Audience = "client"): Promise<DevLink> {
   const [user] = await db.select({ id: users.id, name: users.name }).from(users).where(eq(users.email, email)).limit(1);
   if (!user) return {};
-  const token = await issue(user.id, "password_reset");
-  if (!token) return {};
-  const link = `${appUrl()}/accedi/nuova-password?token=${token}${audience === "business" ? "&per=azienda" : ""}`;
+  const path = await recoveryPath(user.id, email, audience);
+  if (!path) return {};
+  const link = `${appUrl()}${path}`;
   await sendEmail(
     email,
     "Scegli una nuova password per GecoItalia",
@@ -77,19 +83,33 @@ export async function sendPasswordResetLink(email: string, audience: Audience = 
 
 /** Link per scegliere la password, da usare subito (non per email): null se ne sono già partiti troppi. */
 export async function passwordSetupPath(userId: string, audience: Audience = "client"): Promise<string | null> {
-  const token = await issue(userId, "password_reset");
-  return token ? `/accedi/nuova-password?token=${token}${audience === "business" ? "&per=azienda" : ""}` : null;
+  const { data } = await admin().auth.admin.getUserById(userId);
+  return data.user?.email ? recoveryPath(userId, data.user.email, audience) : null;
 }
 
-export async function sendEmailVerificationLink(user: { id: string; email: string; name: string }): Promise<DevLink> {
-  const token = await issue(user.id, "email_verify");
-  if (!token) return {};
-  const link = `${appUrl()}/auth/verifica-email?token=${token}`;
+/** Email con il link di conferma; `tokenHash` da `generateLink({ type: "signup" })`. Dopo la conferma si entra nell'area scelta. */
+export async function sendVerificationEmail(
+  user: { id: string; email: string; name: string },
+  tokenHash: string,
+  audience: Audience = "client",
+  next?: string,
+): Promise<DevLink> {
+  const link = `${appUrl()}/accedi/conferma-email?token=${tokenHash}${areaParam(audience)}${next ? `&next=${encodeURIComponent(next)}` : ""}`;
   await sendEmail(
     user.email,
     "Conferma la tua email su GecoItalia",
-    `Ciao ${user.name},\n\nconferma che questo indirizzo è tuo aprendo il link (vale 24 ore):\n\n${link}\n\n` +
+    `Ciao ${user.name},\n\nconferma che questo indirizzo è tuo aprendo il link (vale un'ora):\n\n${link}\n\n` +
       `Se non hai creato un account su GecoItalia, ignora questa email.`,
   );
   return showDevLinks() ? { devLink: link } : {};
+}
+
+/** Rimanda il link di conferma a un account non ancora confermato (la password resta quella scelta). */
+export async function sendEmailVerificationLink(user: { id: string; email: string; name: string }, audience: Audience = "client", next?: string): Promise<DevLink> {
+  if (!(await linkWithinHourlyLimit(user.id, "email_verify"))) return {};
+  // Senza password Supabase rifà solo il link e lascia quella scelta (provato il 2/12/2026); i tipi la chiedono comunque.
+  const { data, error } = await admin().auth.admin.generateLink({ type: "signup", email: user.email } as { type: "signup"; email: string; password: string });
+  // Già confermato (o sparito da Supabase): niente da mandare.
+  if (error) return {};
+  return sendVerificationEmail(user, data.properties.hashed_token, audience, next);
 }

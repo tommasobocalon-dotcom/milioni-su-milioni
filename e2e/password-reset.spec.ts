@@ -1,9 +1,13 @@
 import { expect, test } from "@playwright/test";
+import { ownIp } from "./client-ip";
+import { confirmationLink, confirmEmail, openConfirmation } from "./confirm-email";
+
+test.use(ownIp());
 
 test("conferma email e recupero password con i link monouso", async ({ page }) => {
   const email = `recupero-${Date.now()}@example.com`;
 
-  // Registrazione: nell'area cliente compare l'avviso finché l'email non è confermata.
+  // Registrazione: si entra solo dopo aver confermato l'email.
   await page.goto("/accedi");
   await page.getByRole("button", { name: "Crea account" }).click();
   await page.getByLabel(/^Nome e cognome/).fill("Paola Neri");
@@ -11,13 +15,21 @@ test("conferma email e recupero password con i link monouso", async ({ page }) =
   await page.getByLabel(/^Password/).fill("password iniziale 1");
   await page.getByLabel(/^Accetto i termini/).check();
   await page.getByRole("button", { name: "Crea il tuo account" }).click();
-  await expect(page).toHaveURL(/\/area-cliente$/);
-  await expect(page.getByText(/Conferma la tua email/)).toBeVisible();
+  const first = await confirmationLink(page);
 
-  await page.getByRole("button", { name: "Rimanda il link" }).click();
-  await page.getByRole("link", { name: "Aprilo (ambiente di prova)" }).click();
+  // Chi prova ad accedere prima di confermare riceve un link nuovo; quello vecchio non vale più.
+  await page.goto("/accedi");
+  await page.getByRole("textbox", { name: /^Email/ }).fill(email);
+  await page.getByLabel(/^Password/).fill("password iniziale 1");
+  await page.locator("form").getByRole("button", { name: "Accedi" }).click();
+  await expect(page.getByText("Prima conferma la tua email", { exact: false })).toBeVisible();
+  const second = await page.getByRole("link", { name: "Apri il link (ambiente di prova)" }).getAttribute("href");
+  expect(second).not.toBe(first);
+  await openConfirmation(page, first);
+  await expect(page).toHaveURL(/\/accedi\?avviso=link-scaduto$/);
+  await openConfirmation(page, second!);
   await expect(page).toHaveURL(/\/area-cliente$/);
-  await expect(page.getByText(/Conferma la tua email/)).toHaveCount(0);
+  await expect(page.getByText(/Conferma la tua email: ti abbiamo mandato/)).toHaveCount(0);
 
   // Password dimenticata: il link porta alla nuova password e fa entrare.
   await page.context().clearCookies();
@@ -59,6 +71,7 @@ test("password dimenticata dall'accesso aziende: la nuova password riporta all'a
   await page.getByLabel(/^Password/).fill("password iniziale 1");
   await page.getByLabel(/^Accetto i termini/).check();
   await page.getByRole("button", { name: "Continua con i dati dell'attività" }).click();
+  await confirmEmail(page);
   await expect(page).toHaveURL(/\/registrazione-partner$/);
 
   await page.context().clearCookies();
@@ -97,13 +110,11 @@ test("chi registra l'email di un altro non entra quando il vero proprietario con
   await intruder.getByLabel(/^Password/).fill("password intruso 1");
   await intruder.getByLabel(/^Accetto i termini/).check();
   await intruder.getByRole("button", { name: "Crea il tuo account" }).click();
-  await expect(intruder).toHaveURL(/\/area-cliente$/);
-  await intruder.getByRole("button", { name: "Rimanda il link" }).click();
-  const link = await intruder.getByRole("link", { name: "Aprilo (ambiente di prova)" }).getAttribute("href");
+  const link = await confirmationLink(intruder);
 
   // Il vero proprietario apre il link dalla sua casella, in un altro browser: sceglie lui la password.
   const owner = await browser.newPage();
-  await owner.goto(link!);
+  await openConfirmation(owner, link);
   await expect(owner).toHaveURL(/\/accedi\/nuova-password\?token=/);
   await owner.getByLabel(/^Nuova password/).fill("password del vero 2");
   await owner.getByRole("button", { name: "Salva e accedi" }).click();

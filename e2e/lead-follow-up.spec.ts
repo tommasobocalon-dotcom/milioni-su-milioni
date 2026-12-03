@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { ownIp } from "./client-ip";
 import postgres from "postgres";
 import { E2E_DATABASE_URL } from "../playwright.config";
 
@@ -9,6 +10,8 @@ import { E2E_DATABASE_URL } from "../playwright.config";
 
 const sql = postgres(E2E_DATABASE_URL, { max: 1, onnotice: () => {} });
 const created: string[] = [];
+test.use(ownIp());
+
 test.afterAll(async () => {
   if (created.length) await sql`delete from leads where id in ${sql(created)}`;
   await sql.end();

@@ -32,7 +32,7 @@ export const users = pgTable("users", {
   name: text("name").notNull(),
   /** Foto profilo della persona (es. titolare dell'azienda). */
   avatarUrl: text("avatar_url"),
-  /** Hash scrypt (src/lib/domain/password.ts). Null per chi entra solo con Google o Apple. */
+  /** Solo storico: dal 2/12/2026 le password le tiene Supabase Auth (PIANO-SUPABASE-AUTH.md). */
   passwordHash: text("password_hash"),
   /** Email confermata con il link (o da Google/Apple). Null finché non è confermata. */
   emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),

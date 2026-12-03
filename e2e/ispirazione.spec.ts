@@ -1,4 +1,5 @@
 import path from "node:path";
+import { ownIp } from "./client-ip";
 import { expect, test, type Page } from "@playwright/test";
 import postgres from "postgres";
 import { E2E_DATABASE_URL } from "../playwright.config";
@@ -33,6 +34,8 @@ async function fillPortfolio(slug: Slug, count: number) {
               '/foto/categorie/idraulici.webp', ${sql.array(["/foto/categorie/idraulici.webp", "/foto/categorie/ristrutturazioni.jpg"])}, ${100 + i})`;
   }
 }
+
+test.use(ownIp());
 
 test.beforeAll(async () => {
   const rows = await sql<{ id: string; slug: Slug }[]>`select id, slug from partners where slug in ${sql(Object.keys(COMPANIES))}`;

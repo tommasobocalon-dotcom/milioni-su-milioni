@@ -1,4 +1,5 @@
 import { expect, type Browser } from "@playwright/test";
+import { passAdminMfa } from "./admin-mfa";
 
 /**
  * Apre o chiude una provincia dal gestionale → Zone (colonna provinces.is_open, dal 26/11/2026): passando dal
@@ -12,7 +13,7 @@ export async function setProvinceOpen(browser: Browser, name: string, open: bool
   await admin.getByRole("textbox", { name: /^Email/ }).fill("admin@gecoitalia.it");
   await admin.getByLabel(/^Password/).fill("geco-demo-2026");
   await admin.getByRole("button", { name: "Entra nel gestionale" }).click();
-  await admin.waitForURL(/\/admin$/);
+  await passAdminMfa(admin);
   await admin.goto("/admin/zone");
   // Il pulsante è una server action: si preme a pagina pronta.
   await admin.waitForLoadState("networkidle");

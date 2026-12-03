@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { NewPasswordForm } from "@/components/site/password-reset-forms";
 import { ButtonLink } from "@/components/ui/button";
-import { authTokenValid } from "@/lib/auth/email-links";
+import { recoveryTokenValid } from "@/lib/auth/email-links";
 import { AuthShell } from "../auth-screen";
 
 // Il token sta nell'URL: niente indicizzazione e niente Referer verso altri siti.
@@ -25,7 +25,7 @@ export default function NewPasswordPage({ searchParams }: PageProps<"/accedi/nuo
 async function TokenStep({ searchParams }: { searchParams: PageProps<"/accedi/nuova-password">["searchParams"] }) {
   const { token, per } = await searchParams;
   const business = per === "azienda";
-  if (typeof token === "string" && token && (await authTokenValid(token, "password_reset"))) {
+  if (typeof token === "string" && token && (await recoveryTokenValid(token))) {
     return <NewPasswordForm token={token} audience={business ? "business" : "client"} />;
   }
   return (

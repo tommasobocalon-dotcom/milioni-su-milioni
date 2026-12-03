@@ -1,4 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
+import { ownIp } from "./client-ip";
+import { confirmEmail } from "./confirm-email";
 
 async function login(page: Page) {
   await page.goto("/accedi/azienda");
@@ -7,6 +9,8 @@ async function login(page: Page) {
   await page.locator("form").getByRole("button", { name: "Accedi" }).click();
   await expect(page).toHaveURL(/\/area-partner$/);
 }
+
+test.use(ownIp());
 
 test("senza accesso l'Area Partner rimanda al login", async ({ page }) => {
   await page.goto("/area-partner/lead");
@@ -80,6 +84,7 @@ test("chi crea un account senza azienda entra come cliente nell'Area cliente", a
   await expect(page).toHaveURL(/\/accedi$/);
   await page.getByLabel(/^Accetto i termini/).check();
   await page.getByRole("button", { name: "Crea il tuo account" }).click();
+  await confirmEmail(page);
   await expect(page).toHaveURL(/\/area-cliente$/);
   await expect(page.getByRole("heading", { name: "Le tue richieste" })).toBeVisible();
   // L'accesso clienti non apre l'Area Partner: serve il login aziende.

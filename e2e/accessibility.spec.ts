@@ -1,5 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
+import { ownIp } from "./client-ip";
 import { expect, test, type Page } from "@playwright/test";
+import { confirmEmail } from "./confirm-email";
+import { passAdminMfa } from "./admin-mfa";
 
 /*
  * Controllo automatico WCAG 2.1 AA (axe-core) sulle pagine principali di ogni area.
@@ -25,6 +28,7 @@ async function login(page: Page, area: "azienda" | "admin", email: string) {
   await page.getByLabel(/^Password/).fill("geco-demo-2026");
   await page.locator("form").getByRole("button", { name: area === "admin" ? "Entra nel gestionale" : "Accedi" }).click();
   await page.waitForURL((url) => !url.pathname.includes("accedi"));
+  if (area === "admin") await passAdminMfa(page);
 }
 
 const PUBLIC_PAGES = [
@@ -51,6 +55,8 @@ const PUBLIC_PAGES = [
 ];
 
 // Le pagine di più passi vanno compilate da next dev al primo giro: serve più del minuto di default.
+test.use(ownIp());
+
 test.describe.configure({ timeout: 180_000 });
 
 // Mobile-first: ogni pagina sia sul computer sia sul telefono (tabelle e caroselli larghi si scorrono solo lì).
@@ -81,6 +87,7 @@ for (const [device, viewport] of Object.entries(VIEWPORTS)) {
       await page.getByLabel(/^Password/).fill("password di prova 1");
       await page.getByLabel(/^Accetto i termini/).check();
       await page.getByRole("button", { name: "Crea il tuo account" }).click();
+      await confirmEmail(page);
       await expect(page).toHaveURL(/\/area-cliente$/);
       await expectAccessible(page, "/area-cliente");
     });

@@ -47,6 +47,9 @@ export default defineConfig({
     env: {
       DATABASE_URL: E2E_DATABASE_URL,
       SUPABASE_WORKDIR: "supabase-e2e",
+      // Gli accessi sulla copia di Supabase dei test, non su quella di sviluppo scritta in .env.local (le chiavi della
+      // CLI sono le stesse per le due copie, cambia solo la porta).
+      NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54331",
       // I link assoluti (email, Stripe, Google/Apple) devono tornare al server dei test, non a quello sulla 3000.
       APP_URL: `http://localhost:${E2E_PORT}`,
       NEXT_DIST_DIR: ".next-e2e",

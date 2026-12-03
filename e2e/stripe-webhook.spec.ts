@@ -1,9 +1,12 @@
 import { expect, test } from "@playwright/test";
+import { ownIp } from "./client-ip";
 import postgres from "postgres";
 import Stripe from "stripe";
 import { E2E_DATABASE_URL, E2E_STRIPE_WEBHOOK_SECRET } from "../playwright.config";
 
 const sql = postgres(E2E_DATABASE_URL, { max: 1, onnotice: () => {} });
+test.use(ownIp());
+
 test.afterAll(() => sql.end());
 
 const NO_SECRET = "server avviato senza STRIPE_WEBHOOK_SECRET di test: chiudi il server dei test sulla porta 3100 e rilancia i test";

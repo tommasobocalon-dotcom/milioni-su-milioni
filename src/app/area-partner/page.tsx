@@ -54,7 +54,7 @@ function nextStep(newLeads: number, completeness: number, lockedLeads: number) {
 }
 
 async function Dashboard() {
-  const { user, partner } = await requirePartner({ allowView: true });
+  const { user, partner, memberRole, mfa, view } = await requirePartner({ allowView: true });
   await connection();
   const now = new Date();
   const [o, homeEnd] = await Promise.all([getOverview(partner.id), getBoostEnd(partner.id, "home", now)]);
@@ -81,6 +81,19 @@ async function Dashboard() {
           {step.cta} <ArrowRight aria-hidden />
         </ButtonLink>
       </section>
+
+      {/* Verifica in due passaggi: facoltativa, proposta ai titolari finché non la attivano (decisione D2). */}
+      {memberRole === "owner" && !mfa && !view && (
+        <section className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-5 sm:flex-row sm:items-center">
+          <div className="flex flex-1 flex-col gap-1">
+            <h2 className="text-body font-semibold">Proteggi l&apos;accesso con la verifica in due passaggi</h2>
+            <p className="text-body-s text-ink-2">Consigliata: oltre alla password serve un codice dal tuo telefono. Ti basta un minuto.</p>
+          </div>
+          <ButtonLink href="/accedi/due-passaggi" variant="secondary">
+            Attivala
+          </ButtonLink>
+        </section>
+      )}
 
       <section aria-label="Il tuo piano" className="grid gap-4 sm:grid-cols-2">
         <div className="flex flex-col gap-1 rounded-lg border border-line bg-surface p-5">

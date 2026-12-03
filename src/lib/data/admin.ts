@@ -303,10 +303,12 @@ export async function getPartnerAdmin(id: string, now: Date) {
       .where(and(eq(leads.partnerId, id), isNotNull(leads.verifiedAt))),
     db
       .select({
+        id: users.id,
         name: users.name,
         email: users.email,
         role: partnerMembers.role,
         emailVerifiedAt: users.emailVerifiedAt,
+        mfa: sql<boolean>`exists (select 1 from auth.mfa_factors f where f.user_id = "users"."id" and f.status = 'verified')`,
       })
       .from(partnerMembers)
       .innerJoin(users, eq(users.id, partnerMembers.userId))

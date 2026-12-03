@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { ExternalLink, Eye } from "lucide-react";
 import { connection } from "next/server";
 import { z } from "zod";
-import { setAccountStatusAction, setVerificationAction } from "@/app/admin/actions";
+import { resetMfaAction, setAccountStatusAction, setVerificationAction } from "@/app/admin/actions";
 import { AccountStatusForm, ConfirmButton } from "@/components/admin/forms";
 import { AccountStatusPill, actionLabel, AdminPageHeader, AdminSkeleton, dateOnly, dateTime, Empty, Panel, TicketStatusPill, VerificationPill } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
@@ -135,7 +135,16 @@ async function PartnerDetail({ id }: { id: string }) {
                   </span>
                   <span className="text-caption text-ink-2">
                     {m.role === "owner" ? "Titolare" : "Collaboratore"} · {m.emailVerifiedAt ? "email confermata" : "email non confermata"}
+                    {m.mfa && " · verifica in due passaggi attiva"}
                   </span>
+                  {m.mfa && (
+                    // Telefono perso: solo dopo aver controllato chi scrive all'assistenza.
+                    <form action={resetMfaAction.bind(null, p.id, m.id)} className="w-full text-right">
+                      <button type="submit" className="text-caption font-semibold text-primary underline">
+                        Togli la verifica in due passaggi (telefono perso)
+                      </button>
+                    </form>
+                  )}
                 </li>
               ))}
             </ul>

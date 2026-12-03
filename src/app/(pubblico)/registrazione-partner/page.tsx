@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { PartnerSignupForm, type OptionGroup } from "@/components/site/partner-signup-form";
 import { ButtonLink } from "@/components/ui/button";
-import { getSessionUser } from "@/lib/auth/session";
+import { userOfAreas } from "@/lib/auth/session";
 import { getCategories, getMunicipalities, getOpenProvinceCodes } from "@/lib/data/catalog";
 import { isProvinceOpen } from "@/lib/domain/open-areas";
 import { db } from "@/lib/db/client";
@@ -58,7 +58,9 @@ export default function PartnerSignupPage() {
 }
 
 async function SignupStep() {
-  const user = await getSessionUser("business");
+  const user = await userOfAreas(["business"]);
+  // Chi ha attivato la verifica in due passaggi dà prima il codice, come nel resto dell'area aziende.
+  if (user?.mfa && !user.aal2) redirect("/accedi/due-passaggi");
   if (!user) {
     return (
       <>

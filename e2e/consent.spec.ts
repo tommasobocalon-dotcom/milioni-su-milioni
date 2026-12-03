@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { ownIp } from "./client-ip";
 import postgres from "postgres";
 import { E2E_DATABASE_URL, E2E_GOOGLE_ADS_ID } from "../playwright.config";
 
@@ -8,6 +9,8 @@ import { E2E_DATABASE_URL, E2E_GOOGLE_ADS_ID } from "../playwright.config";
  */
 
 // Senza la scelta già salvata dalla configurazione comune: qui il banner deve comparire.
+test.use(ownIp());
+
 test.use({ storageState: { cookies: [], origins: [] } });
 
 /** Blocca gli script veri di Google e Meta e ne tiene l'elenco. */

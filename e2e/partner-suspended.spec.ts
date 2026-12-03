@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { ownIp } from "./client-ip";
 import postgres from "postgres";
 import { E2E_DATABASE_URL } from "../playwright.config";
 
@@ -15,6 +16,8 @@ async function setStatus(status: string) {
   await sql`update subscriptions set status = ${status} where partner_id = ${p.id} and status in ('active', 'suspended')`;
   await sql`update partners set account_status = ${status} where id = ${p.id}`;
 }
+
+test.use(ownIp());
 
 test.afterAll(async () => {
   await setStatus("active");

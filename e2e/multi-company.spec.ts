@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { ownIp } from "./client-ip";
 import postgres from "postgres";
 import { E2E_DATABASE_URL } from "../playwright.config";
 
@@ -32,6 +33,8 @@ async function reset() {
     await sql`delete from stripe_processed where key = ${`change-promo:${ids[slug]}`}`;
   }
 }
+
+test.use(ownIp());
 
 test.beforeAll(async () => {
   const rows = await sql<{ id: string; slug: (typeof SLUGS)[number] }[]>`select id, slug from partners where slug in ${sql(SLUGS)}`;

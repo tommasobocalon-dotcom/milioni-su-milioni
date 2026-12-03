@@ -3,9 +3,8 @@ import { eq, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import * as s from "../src/lib/db/schema";
 import { slugify } from "../src/lib/domain/format";
-import { ADMIN_DEMO_ACCOUNT, DEMO_ACCOUNT } from "../src/lib/auth/demo";
-import { hashPassword } from "../src/lib/domain/password";
-import { ensureAuthUsers } from "../src/lib/supabase/admin";
+import { ADMIN_DEMO_ACCOUNT, ADMIN_DEMO_TOTP_SECRET, DEMO_ACCOUNT } from "../src/lib/auth/demo";
+import { ensureAuthUsers, supabaseAdmin } from "../src/lib/supabase/admin";
 
 import {
   CATEGORIES,
@@ -58,7 +57,7 @@ async function insertChunks<T extends Record<string, unknown>>(db: Db, table: Pa
 export async function ensureDemoAdmin(db: Db): Promise<{ id: string }> {
   await db
     .insert(s.users)
-    .values({ id: sid("user:admin"), email: ADMIN_DEMO_ACCOUNT.email, name: "Team geco", role: "admin", passwordHash: await hashPassword(ADMIN_DEMO_ACCOUNT.password), emailVerifiedAt: new Date() })
+    .values({ id: sid("user:admin"), email: ADMIN_DEMO_ACCOUNT.email, name: "Team geco", role: "admin", emailVerifiedAt: new Date() })
     .onConflictDoNothing();
   const [admin] = await db.select({ id: s.users.id }).from(s.users).where(eq(s.users.email, ADMIN_DEMO_ACCOUNT.email));
   return admin;
@@ -219,7 +218,7 @@ export async function seed(db: Db) {
   // Utente partner per la demo dell'Area Partner
   const [mario] = await db
     .insert(s.users)
-    .values({ id: sid("user:mario@rossiimpianti.it"), email: "mario@rossiimpianti.it", name: "Mario Rossi", phone: "+393475550192", role: "partner", passwordHash: await hashPassword(DEMO_ACCOUNT.password), emailVerifiedAt: new Date() })
+    .values({ id: sid("user:mario@rossiimpianti.it"), email: "mario@rossiimpianti.it", name: "Mario Rossi", phone: "+393475550192", role: "partner", emailVerifiedAt: new Date() })
     .returning({ id: s.users.id });
   const rossiId = partnerIds.get("rossi-impianti")!;
   await db.insert(s.partnerMembers).values({ partnerId: rossiId, userId: mario.id, role: "owner" });
@@ -375,7 +374,7 @@ export async function seed(db: Db) {
     );
   }
 
-  await seedAuthAccounts();
+  await seedAuthAccounts(db);
 }
 
 /**
@@ -383,10 +382,23 @@ export async function seed(db: Db) {
  * db-prepare la chiama a ogni avvio, così anche un database già caricato li riceve. Senza Supabase (server di prova di
  * Kali) non fa niente.
  */
-export async function seedAuthAccounts() {
+export async function seedAuthAccounts(db: PostgresJsDatabase<typeof s>) {
+  // Password e chiave della verifica in due passaggi degli account di esempio sono pubbliche (demo.ts): solo sui
+  // database in locale (sviluppo ed e2e), mai su un progetto online.
+  if (!/@(127\.0\.0\.1|localhost)[:/]/.test(process.env.DATABASE_URL ?? "")) return;
   const auth = await ensureAuthUsers([
     { id: sid("user:admin"), email: ADMIN_DEMO_ACCOUNT.email, name: "Team geco", password: ADMIN_DEMO_ACCOUNT.password, emailConfirmed: true },
     { id: sid("user:mario@rossiimpianti.it"), email: DEMO_ACCOUNT.email, name: "Mario Rossi", password: DEMO_ACCOUNT.password, emailConfirmed: true },
   ]);
   if (auth) console.log(`[db] ${auth} account di esempio creati anche in Supabase Auth`);
+  // Verifica in due passaggi dell'amministratore di esempio (obbligatoria per il gestionale), con la chiave nota di
+  // demo.ts. Senza Supabase (server di prova di Kali) non c'è lo schema auth.
+  if (supabaseAdmin()) {
+    const adminId = sid("user:admin");
+    await db.execute(sql`
+      insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at, secret)
+      select gen_random_uuid(), ${adminId}, 'GecoItalia (prova)', 'totp', 'verified', now(), now(), ${ADMIN_DEMO_TOTP_SECRET}
+      where exists (select 1 from auth.users where id = ${adminId})
+        and not exists (select 1 from auth.mfa_factors where user_id = ${adminId})`);
+  }
 }
