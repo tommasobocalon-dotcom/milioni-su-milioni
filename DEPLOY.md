@@ -37,8 +37,8 @@ Come funziona la protezione: [src/proxy.ts](src/proxy.ts) legge la variabile `SI
 > - Authentication → URL Configuration: Site URL `https://gecoitalia.it`, redirect `https://gecoitalia.it/**` e
 >   `https://admin.gecoitalia.it/**`. Le email di conferma e recupero le manda il sito (Brevo), non Supabase.
 > - Authentication → Sign In / Providers → **Google** attivo, con ID client e segreto di Google (gli stessi di
->   `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`); su Google Cloud Console, nel client OAuth, l'URI di reindirizzamento
->   `https://jemsdfbpwuacfatququz.supabase.co/auth/v1/callback`.
+>   `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`, che servono anche su Vercel); su Google Cloud Console, nel client OAuth,
+>   l'URI di reindirizzamento `https://gecoitalia.it/auth/google/callback`.
 > - Authentication → Multi-Factor: **TOTP** attivo (verifica in due passaggi, obbligatoria per il gestionale).
 > - Consigliato: Authentication → JWT Keys, passare alle chiavi asimmetriche (ES256). Con la vecchia chiave condivisa
 >   ogni lettura della sessione chiede conferma a Supabase in rete; con le chiavi asimmetriche si verifica sul server.
@@ -171,7 +171,7 @@ Manda a ogni persona:
 ## Cosa non funziona ancora sul sito di prova
 
 - **Le email** non partono finché `EMAIL_PROVIDER` resta `console`: i codici delle richieste compaiono a schermo (`DEMO_MODE`). Per l'invio vero vedi "Email con Brevo".
-- **Accesso con Google**: dal 2/12/2026 lo gestisce Supabase Auth. Si attiva nel pannello di Supabase (Authentication → Sign In / Providers → Google, con ID client e segreto di Google); su Google Cloud Console l'URI di reindirizzamento autorizzato è `https://jemsdfbpwuacfatququz.supabase.co/auth/v1/callback`. Le variabili `GOOGLE_*` su Vercel non servono più. Apple non c'è (serve l'Apple Developer Program).
+- **Accesso con Google**: dal 4/12/2026 il giro con Google parte e torna su gecoitalia.it (`/auth/google`, `/auth/google/callback`), così nella scelta dell'account Google mostra "gecoitalia.it" e non più l'indirizzo di Supabase; al ritorno Supabase Auth apre la sessione dal token di Google (`signInWithIdToken`). Servono: `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` su Vercel; su Google Cloud Console (API e servizi → Credenziali → client OAuth) l'URI di reindirizzamento autorizzato `https://gecoitalia.it/auth/google/callback` (in locale `http://localhost:3000/auth/google/callback`); Google attivo nel pannello di Supabase con lo stesso ID client (Authentication → Sign In / Providers → Google). Per far comparire il nome "GecoItalia" al posto del dominio: Google Auth Platform → Branding (nome, logo, home page, privacy, dominio `gecoitalia.it`) e poi la verifica del brand. Apple non c'è (serve l'Apple Developer Program).
 - **Pagamenti Stripe**: spenti finché non imposti le variabili `STRIPE_*` (vedi sotto); fino ad allora piani e pacchetti si attivano senza pagamento (solo sito di prova).
 - **Email vere e antispam Turnstile**: spenti finché non imposti le chiavi, passo passo in [ATTIVAZIONE-SERVIZI.md](ATTIVAZIONE-SERVIZI.md).
 - I dati sono **di esempio** (partner inventati): vanno bene finché il sito è riservato al team, **non al lancio** (PRD §5.6).

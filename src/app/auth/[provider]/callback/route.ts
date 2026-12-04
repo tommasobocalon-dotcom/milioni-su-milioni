@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { NextResponse, type NextRequest } from "next/server";
-import { acceptGoogleLogin, OAuthError } from "@/lib/auth/google";
+import { acceptGoogleLogin, GOOGLE_COOKIE, googleIdToken, OAuthError } from "@/lib/auth/google";
 import { currentClaims, endAuthSession, enterArea, landingPathFor } from "@/lib/auth/session";
 import { db } from "@/lib/db/client";
 import { users } from "@/lib/db/schema";
@@ -11,26 +11,34 @@ import { supabaseServer } from "@/lib/supabase/server";
 const LOGIN = "/accedi";
 
 /**
- * Ritorno da Google (via Supabase Auth): si scambia il codice con la sessione, poi le nostre regole
+ * Ritorno da Google (vedi /auth/google): controllato `state`, si scambia il codice con il token di Google e il token
+ * con la sessione di Supabase (signInWithIdToken, che verifica firma, destinatario e nonce), poi le nostre regole
  * (acceptGoogleLogin) decidono se vale. Solo dopo si apre l'area clienti: fino a quel momento la sessione non basta
  * per entrare (serve anche il cookie dell'area). Se non vale, la sessione si chiude subito.
  */
 export async function GET(request: NextRequest, ctx: { params: Promise<{ provider: string }> }) {
-  const go = (path: string) => NextResponse.redirect(new URL(path, request.url), 303);
+  // Il cookie del giro con Google vale una volta sola: via a ogni uscita.
+  const go = (path: string) => {
+    const res = NextResponse.redirect(new URL(path, request.url), 303);
+    res.cookies.delete({ name: GOOGLE_COOKIE, path: "/auth/google" });
+    return res;
+  };
   if ((await ctx.params).provider !== "google") return go(LOGIN);
   const q = request.nextUrl.searchParams;
   if (q.get("error")) return go(`${LOGIN}?errore=google-${q.get("error") === "access_denied" ? "denied" : "token"}`);
+  // Senza il cookie (altro browser, più di 10 minuti) o con uno state diverso il giro non è partito da qui.
+  const [state, nonce] = request.cookies.get(GOOGLE_COOKIE)?.value.split(".") ?? [];
   const code = q.get("code");
-  if (!code) return go(`${LOGIN}?errore=google-state`);
+  if (!code || !state || !nonce || q.get("state") !== state) return go(`${LOGIN}?errore=google-state`);
 
+  const idToken = await googleIdToken(code, request);
+  if (!idToken) return go(`${LOGIN}?errore=google-token`);
   const previous = await currentClaims();
   const supabase = await supabaseServer();
-  const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+  const { data, error } = await supabase.auth.signInWithIdToken({ provider: "google", token: idToken, nonce });
   if (error || !data.session) {
-    // Senza il verificatore PKCE (altro browser, cookie scaduto) Supabase rifiuta lo scambio.
-    const lost = !!error && /code verifier|flow state/i.test(error.message);
-    if (!lost) logError("[auth] ritorno da Google non riuscito:", error);
-    return go(`${LOGIN}?errore=google-${lost ? "state" : "token"}`);
+    logError("[auth] ritorno da Google non riuscito:", error);
+    return go(`${LOGIN}?errore=google-token`);
   }
 
   const sessionId = JSON.parse(Buffer.from(data.session.access_token.split(".")[1], "base64url").toString()).session_id as string;

@@ -1,44 +1,44 @@
+import { createHash, randomBytes } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
-import { logError } from "@/lib/domain/log";
-import { supabaseConfigured, supabaseServer } from "@/lib/supabase/server";
+import { GOOGLE_COOKIE, googleRedirectUri } from "@/lib/auth/google";
+import { supabaseConfigured } from "@/lib/supabase/server";
 
 const LOGIN = "/accedi";
 
-/** Google è attivo nel progetto Supabase? (impostazioni pubbliche di Auth) Senza, il clic darebbe una pagina d'errore di Supabase. */
-async function googleEnabled(): Promise<boolean> {
-  if (!supabaseConfigured()) return false;
-  const res = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/settings`, {
-    headers: { apikey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY! },
-    cache: "no-store",
-  }).catch(() => null);
-  const settings = (await res?.json().catch(() => null)) as { external?: { google?: boolean } } | null;
-  return settings?.external?.google === true;
-}
-
 /**
- * "Continua con Google": via Supabase Auth (PKCE, il verificatore resta in un cookie). Solo per l'area clienti: un
- * vecchio link con ?per=azienda torna all'accesso aziende, dove si entra con email e password. Apple non c'è ancora.
+ * "Continua con Google", solo per l'area clienti: un vecchio link con ?per=azienda torna all'accesso aziende, dove si
+ * entra con email e password. Apple non c'è ancora. Dal 4/12/2026 il giro con Google parte e torna su gecoitalia.it
+ * (prima passava da Supabase, e Google mostrava "Continua su <progetto>.supabase.co"): al ritorno il token di Google
+ * apre la sessione in Supabase con signInWithIdToken. `state` contro i link preparati da altri, `nonce` contro i token
+ * riusati: tutti e due in un cookie di 10 minuti; a Google va l'impronta SHA-256 del nonce, a Supabase il nonce.
  */
 export async function GET(request: NextRequest, ctx: { params: Promise<{ provider: string }> }) {
   const { provider } = await ctx.params;
   const go = (path: string) => NextResponse.redirect(new URL(path, request.url), 303);
   if (request.nextUrl.searchParams.get("per") === "azienda") return go("/accedi/azienda");
   if (provider !== "google" && provider !== "apple") return go(LOGIN);
-  if (provider === "apple" || !(await googleEnabled())) return go(`${LOGIN}?errore=${provider}-config`);
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  if (provider === "apple" || !clientId || !process.env.GOOGLE_CLIENT_SECRET || !supabaseConfigured()) return go(`${LOGIN}?errore=${provider}-config`);
 
-  const { data, error } = await (await supabaseServer()).auth.signInWithOAuth({
-    provider: "google",
-    options: {
-      redirectTo: `${process.env.APP_URL ?? request.nextUrl.origin}/auth/google/callback`,
-      // openid: Google manda l'id_token, da cui Supabase prende anche il dominio Workspace (hd) che ci serve.
-      scopes: "openid",
-      queryParams: { prompt: "select_account" },
-      skipBrowserRedirect: true,
-    },
+  const state = randomBytes(24).toString("base64url");
+  const nonce = randomBytes(24).toString("base64url");
+  const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+  url.search = new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: googleRedirectUri(request),
+    response_type: "code",
+    scope: "openid email profile",
+    state,
+    nonce: createHash("sha256").update(nonce).digest("hex"),
+    prompt: "select_account",
+  }).toString();
+  const res = NextResponse.redirect(url, 303);
+  res.cookies.set(GOOGLE_COOKIE, `${state}.${nonce}`, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/auth/google",
+    maxAge: 600,
   });
-  if (error || !data.url) {
-    logError("[auth] accesso con Google non avviato:", error);
-    return go(`${LOGIN}?errore=google-token`);
-  }
-  return NextResponse.redirect(data.url, 303);
+  return res;
 }

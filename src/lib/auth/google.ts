@@ -3,17 +3,47 @@ import type { User } from "@supabase/supabase-js";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { auditLogs, oauthAccounts, users } from "@/lib/db/schema";
+import { logError } from "@/lib/domain/log";
 import { normalizeEmail } from "@/lib/domain/otp";
 
 /**
- * Accesso con Google gestito da Supabase Auth (fase 5 di PIANO-SUPABASE-AUTH.md), solo per l'area clienti. Supabase
- * collega da solo Google a un account con la stessa email; qui, al ritorno e prima che si apra l'area, rimettiamo le
+ * Accesso con Google, solo per l'area clienti: il giro con Google passa dal nostro dominio, la sessione la apre Supabase
+ * Auth dal token di Google (signInWithIdToken). Supabase collega da solo Google a un account con la stessa email; qui, al ritorno e prima che si apra l'area, rimettiamo le
  * nostre regole. I codici d'errore sono quelli mostrati da /accedi (?errore=google-<codice>).
  */
 export class OAuthError extends Error {
   constructor(public code: "config" | "denied" | "state" | "token" | "email" | "link") {
     super(`OAuth: ${code}`);
   }
+}
+
+/** Cookie con `state` e `nonce` del giro con Google (src/app/auth/[provider]), valido 10 minuti. */
+export const GOOGLE_COOKIE = "geco_google";
+
+/** Indirizzo di ritorno da Google: va registrato uguale tra gli URI autorizzati del client OAuth su Google Cloud. */
+export function googleRedirectUri(request: { nextUrl: { origin: string } }): string {
+  return `${process.env.APP_URL ?? request.nextUrl.origin}/auth/google/callback`;
+}
+
+/** Scambia il codice del ritorno con l'id_token di Google (lo verifica poi Supabase). null se Google rifiuta. */
+export async function googleIdToken(code: string, request: { nextUrl: { origin: string } }): Promise<string | null> {
+  const res = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    body: new URLSearchParams({
+      code,
+      client_id: process.env.GOOGLE_CLIENT_ID ?? "",
+      client_secret: process.env.GOOGLE_CLIENT_SECRET ?? "",
+      redirect_uri: googleRedirectUri(request),
+      grant_type: "authorization_code",
+    }),
+    cache: "no-store",
+  }).catch(() => null);
+  const body = (await res?.json().catch(() => null)) as { id_token?: string; error?: string } | null;
+  if (!res?.ok || !body?.id_token) {
+    logError("[auth] codice di Google non scambiato:", body?.error ?? res?.status);
+    return null;
+  }
+  return body.id_token;
 }
 
 /**
