@@ -172,6 +172,8 @@ export async function getRequestContext(slug: string) {
       .orderBy(asc(partnerServices.sortOrder)),
     db
       .select({
+        serviceId: serviceQuestions.serviceId,
+        requestType: serviceQuestions.requestType,
         key: serviceQuestions.key,
         label: serviceQuestions.label,
         help: serviceQuestions.help,

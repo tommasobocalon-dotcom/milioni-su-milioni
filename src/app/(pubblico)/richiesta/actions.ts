@@ -14,21 +14,21 @@ import { leads, municipalities, partnerMembers, partners, users } from "@/lib/db
 import { leadDetails, leadRecipients } from "@/lib/leads/notice";
 import { maskEmail, normalizeEmail, normalizeItalianPhone } from "@/lib/domain/otp";
 import { confirmLead, createPendingLead } from "@/lib/leads/service";
-import { AGENCY_REQUEST_TYPES, CALLBACK_SLOTS, OTHER_REQUEST, TIMINGS } from "@/lib/leads/options";
+import { AGENCY_REQUEST_TYPES, CALLBACK_SLOTS, OTHER_REQUEST, questionsFor, TIMINGS } from "@/lib/leads/options";
 import { alertTeam, DeliveryError, sendEmail, showDevCodes } from "@/lib/notify";
 
 const RequestSchema = z.object({
   partnerSlug: z.string().min(1).max(120),
-  requestType: z.string().trim().min(1).max(120),
+  requestType: z.string().trim().min(1, "Scegli il tipo di richiesta").max(120),
   serviceId: z.uuid().nullable(),
-  answers: z.record(z.string(), z.string().trim().max(200)),
-  description: z.string().trim().max(2000),
-  municipality: z.string().trim().min(2).max(80),
-  timing: z.enum(TIMINGS),
-  callbackSlot: z.enum(CALLBACK_SLOTS),
-  name: z.string().trim().min(2, "Scrivi nome e cognome").max(80),
-  email: z.email("Controlla l'indirizzo email").max(160),
-  phone: z.string().trim().min(6).max(25),
+  answers: z.record(z.string(), z.string().trim().max(200, "Una risposta può avere al massimo 200 caratteri")),
+  description: z.string().trim().max(2000, "La descrizione può avere al massimo 2000 caratteri"),
+  municipality: z.string().trim().min(2, "Scrivi il comune dell'intervento").max(80, "Scegli un comune del Veneto dall'elenco"),
+  timing: z.enum(TIMINGS, { error: "Dicci quando vorresti iniziare" }),
+  callbackSlot: z.enum(CALLBACK_SLOTS, { error: "Scegli quando preferisci essere richiamato" }),
+  name: z.string().trim().min(2, "Scrivi nome e cognome").max(80, "Nome e cognome: al massimo 80 caratteri"),
+  email: z.email("Controlla l'indirizzo email").max(160, "Controlla l'indirizzo email"),
+  phone: z.string().trim().min(6, "Scrivi un numero di telefono valido").max(25, "Scrivi un numero di telefono valido"),
   privacy: z.literal(true, { error: "Serve il consenso per inviare la richiesta" }),
   marketing: z.boolean(),
   /** Campo esca per i bot: deve restare vuoto. */
@@ -64,14 +64,15 @@ export async function submitLeadRequest(input: LeadRequestInput): Promise<Submit
 
   // Tipo di richiesta e servizio devono essere tra quelli offerti.
   const isAgency = ctx.partner.type === "agency";
-  const service = data.serviceId ? ctx.services.find((s) => s.id === data.serviceId) ?? null : null;
-  if (data.serviceId && !service) return { ok: false, error: "Servizio non valido" };
+  // Il servizio è quello col nome scelto (le agenzie scelgono un tipo di richiesta, non un servizio).
+  const service = isAgency ? null : ctx.services.find((s) => s.name === data.requestType) ?? null;
+  if (data.serviceId && data.serviceId !== service?.id) return { ok: false, error: "Servizio non valido" };
   const validTypes = isAgency ? [...AGENCY_REQUEST_TYPES] : [...ctx.services.map((s) => s.name), OTHER_REQUEST];
   if (!validTypes.includes(data.requestType)) return { ok: false, error: "Tipo di richiesta non valido", field: "requestType" };
 
   // Solo le domande previste, con i valori ammessi.
   const answers = [];
-  for (const q of ctx.questions) {
+  for (const q of questionsFor(ctx.questions, service?.id ?? null, data.requestType)) {
     const value = data.answers[q.key]?.trim() ?? "";
     if (!value) {
       if (q.required) return { ok: false, error: `Rispondi a: ${q.label}`, field: q.key };

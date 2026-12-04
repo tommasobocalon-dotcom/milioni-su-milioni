@@ -8,6 +8,7 @@ import { requireAdmin } from "@/lib/auth/session";
 import { db } from "@/lib/db/client";
 import { areaRequests, auditLogs, boosts, categories, leads, partners, partnerServices, serviceQuestions, services } from "@/lib/db/schema";
 import { CategoryInput, QuestionInput, ServiceInput, uniqueQuestionKey, uniqueSlug } from "@/lib/domain/taxonomy";
+import { AGENCY_REQUEST_TYPES } from "@/lib/leads/options";
 import type { FormState } from "@/components/ui/message-form";
 
 /**
@@ -135,13 +136,20 @@ export async function deleteServiceAction(serviceId: string): Promise<FormState>
   return { ok: "Servizio eliminato" };
 }
 
-/** Domanda per tutta la categoria (null) o per un servizio suo; undefined = servizio non valido. */
-async function serviceOf(categoryId: string, raw: FormDataEntryValue | null): Promise<string | null | undefined> {
-  if (!raw) return null;
+/**
+ * "Vale per": tutta la categoria (vuoto), un servizio suo (id) o, per le agenzie, un tipo di richiesta
+ * ("richiesta:<testo>", AGENCY_REQUEST_TYPES); undefined = scelta non valida.
+ */
+async function scopeOf(categoryId: string, raw: FormDataEntryValue | null): Promise<{ serviceId: string | null; requestType: string | null } | undefined> {
+  if (!raw) return { serviceId: null, requestType: null };
+  if (typeof raw === "string" && raw.startsWith("richiesta:")) {
+    const requestType = raw.slice("richiesta:".length);
+    return (AGENCY_REQUEST_TYPES as readonly string[]).includes(requestType) ? { serviceId: null, requestType } : undefined;
+  }
   const id = Id.safeParse(raw);
   if (!id.success) return undefined;
   const [row] = await db.select({ id: services.id }).from(services).where(and(eq(services.id, id.data), eq(services.categoryId, categoryId)));
-  return row ? row.id : undefined;
+  return row ? { serviceId: row.id, requestType: null } : undefined;
 }
 
 const QUESTION_FIELDS = ["label", "help", "type", "required", "options"];
@@ -151,8 +159,8 @@ export async function createQuestionAction(categoryId: string, _prev: FormState,
   if (!Id.safeParse(categoryId).success) return { error: "Categoria non valida" };
   const parsed = QuestionInput.safeParse(fields(fd, QUESTION_FIELDS));
   if (!parsed.success) return { error: firstError(parsed.error) };
-  const serviceId = await serviceOf(categoryId, fd.get("serviceId"));
-  if (serviceId === undefined) return { error: "Servizio non valido" };
+  const scope = await scopeOf(categoryId, fd.get("serviceId"));
+  if (!scope) return { error: "Servizio non valido" };
   // Due operatori che aggiungono insieme una domanda nella stessa categoria si mettono in fila: altrimenti potrebbero
   // leggere le stesse chiavi e salvarne due uguali, e nel modulo le due domande condividerebbero la risposta.
   const row = await db.transaction(async (tx) => {
@@ -162,7 +170,7 @@ export async function createQuestionAction(categoryId: string, _prev: FormState,
       .insert(serviceQuestions)
       .values({
         categoryId,
-        serviceId,
+        ...scope,
         ...parsed.data,
         key: uniqueQuestionKey(parsed.data.label, existing.map((q) => q.key)),
         sortOrder: Math.max(0, ...existing.map((q) => q.order)) + 1,
@@ -184,11 +192,11 @@ export async function updateQuestionAction(questionId: string, _prev: FormState,
   if (!order.success) return { error: ORDER_ERROR };
   const [current] = await db.select({ categoryId: serviceQuestions.categoryId }).from(serviceQuestions).where(eq(serviceQuestions.id, questionId));
   if (!current) return { error: "Domanda non trovata" };
-  const serviceId = await serviceOf(current.categoryId, fd.get("serviceId"));
-  if (serviceId === undefined) return { error: "Servizio non valido" };
+  const scope = await scopeOf(current.categoryId, fd.get("serviceId"));
+  if (!scope) return { error: "Servizio non valido" };
   await db
     .update(serviceQuestions)
-    .set({ ...parsed.data, serviceId, sortOrder: order.data })
+    .set({ ...parsed.data, ...scope, sortOrder: order.data })
     .where(eq(serviceQuestions.id, questionId));
   await audit(admin.email, "question.update", questionId, { label: parsed.data.label });
   refresh(current.categoryId);

@@ -61,6 +61,7 @@ export async function getCategoryAdmin(id: string) {
       .select({
         id: serviceQuestions.id,
         serviceId: serviceQuestions.serviceId,
+        requestType: serviceQuestions.requestType,
         label: serviceQuestions.label,
         help: serviceQuestions.help,
         type: serviceQuestions.type,

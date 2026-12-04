@@ -12,7 +12,7 @@ import {
   PARTNERS,
   PLANS,
   PROVINCES,
-  QUESTIONS,
+  questionRows,
   REGIONS,
   ROSSI_LEADS } from "./seed-data";
 
@@ -92,18 +92,20 @@ export async function seed(db: Db) {
       .returning({ id: s.services.id, slug: s.services.slug });
     for (const sv of svcs) serviceIds.set(`${c.slug}/${sv.slug}`, sv.id);
 
-    const qs = c.partnerType === "agency" ? QUESTIONS[c.slug] : [...QUESTIONS.common, ...(QUESTIONS[c.slug] ?? [])];
-    if (qs?.length) {
+    const qs = questionRows(c.slug);
+    if (qs.length) {
       await db.insert(s.serviceQuestions).values(
-        qs.map((q, order) => ({
+        qs.map(({ q, service, requestType, sortOrder }) => ({
           categoryId: cat.id,
+          serviceId: service ? serviceIds.get(`${c.slug}/${service}`)! : null,
+          requestType,
           key: q.key,
           label: q.label,
           help: q.help ?? null,
           type: q.type,
           options: q.options?.map((o) => ({ value: o, label: o })) ?? null,
           required: q.required ?? false,
-          sortOrder: order,
+          sortOrder,
         })),
       );
     }

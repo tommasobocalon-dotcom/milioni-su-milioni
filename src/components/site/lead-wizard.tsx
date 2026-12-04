@@ -8,7 +8,7 @@ import { Turnstile } from "@/components/site/turnstile";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import type { RequestContext } from "@/lib/data/partners";
-import { AGENCY_REQUEST_TYPES, CALLBACK_SLOTS, OTHER_REQUEST, TIMINGS } from "@/lib/leads/options";
+import { AGENCY_REQUEST_TYPES, CALLBACK_SLOTS, OTHER_REQUEST, questionsFor, TIMINGS } from "@/lib/leads/options";
 import { cn } from "@/lib/utils";
 
 const STEPS = ["Tipo di richiesta", "Dettagli", "Luogo e tempi", "I tuoi contatti", "Verifica"];
@@ -54,7 +54,9 @@ export function LeadWizard({ ctx, places, initialServiceSlug }: Props) {
   }, [step]);
 
   const requestOptions = isAgency ? [...AGENCY_REQUEST_TYPES] : [...ctx.services.map((s) => s.name), OTHER_REQUEST];
-  const serviceId = ctx.services.find((s) => s.name === requestType)?.id ?? null;
+  const serviceId = isAgency ? null : ctx.services.find((s) => s.name === requestType)?.id ?? null;
+  // Solo le domande del lavoro scelto: un trasloco non chiede quello che servirebbe a un idraulico.
+  const questions = questionsFor(ctx.questions, serviceId, requestType);
 
   function fail(message: string, fieldId?: string) {
     setError(message);
@@ -72,20 +74,25 @@ export function LeadWizard({ ctx, places, initialServiceSlug }: Props) {
     clearError();
     if (step === 0 && !requestType) return fail("Scegli il tipo di richiesta");
     if (step === 1) {
-      const missing = ctx.questions.find((q) => q.required && !answers[q.key]);
+      const missing = questions.find((q) => q.required && !answers[q.key]);
       if (missing) return fail(`Rispondi a: ${missing.label}`, `q-${missing.key}`);
     }
     if (step === 2) {
-      if (!municipality.trim()) return setError("Scrivi il comune dell'intervento");
+      if (!municipality.trim()) return fail("Scrivi il comune dell'intervento", "municipality");
       if (!timing) return setError("Dicci quando vorresti iniziare");
       if (!slot) return setError("Scegli quando preferisci essere richiamato");
     }
-    if (step === 3) return submit();
+    if (step === 3) {
+      if (name.trim().length < 2) return fail("Scrivi nome e cognome", "name");
+      if (!/^\S+@\S+\.\S+$/.test(email.trim())) return fail("Controlla l'indirizzo email", "email");
+      if (phone.replace(/\D/g, "").length < 6) return fail("Scrivi un numero di telefono valido", "phone");
+      return submit();
+    }
     setStep((s) => s + 1);
   }
 
   function submit() {
-    if (!privacy) return setError("Serve il consenso per inviare la richiesta");
+    if (!privacy) return fail("Serve il consenso per inviare la richiesta", "privacy");
     startTransition(async () => {
       const res = await submitLeadRequest({
         partnerSlug: ctx.partner.slug,
@@ -108,7 +115,10 @@ export function LeadWizard({ ctx, places, initialServiceSlug }: Props) {
         setError(res.error);
         // Il token Turnstile vale una volta: dopo un errore se ne chiede uno nuovo.
         setTurnstileReset((n) => n + 1);
-        if (res.field === "municipality") setStep(2);
+        // Si torna al passo del campo da sistemare (l'errore resta visibile anche lì).
+        const back = res.field === "requestType" ? 0 : res.field === "answers" || questions.some((q) => q.key === res.field) ? 1 : ["municipality", "timing", "callbackSlot"].includes(res.field ?? "") ? 2 : null;
+        if (back !== null) setStep(back);
+        else if (res.field) setInvalidField(res.field);
         return;
       }
       setLeadId(res.leadId);
@@ -183,7 +193,7 @@ export function LeadWizard({ ctx, places, initialServiceSlug }: Props) {
 
       {step === 1 && (
         <div className="grid gap-4 sm:grid-cols-2">
-          {ctx.questions.map((q) => {
+          {questions.map((q) => {
             const id = `q-${q.key}`;
             const value = answers[q.key] ?? "";
             const set = (v: string) => {
@@ -213,6 +223,7 @@ export function LeadWizard({ ctx, places, initialServiceSlug }: Props) {
                     aria-invalid={invalidField === id || undefined}
                     aria-describedby={invalidField === id ? "errore-richiesta" : undefined}
                     inputMode={q.type === "number" ? "numeric" : undefined}
+                    maxLength={q.type === "number" ? 6 : 200}
                     value={value}
                     onChange={(e) => set(q.type === "number" ? e.target.value.replace(/\D/g, "") : e.target.value)}
                   />
@@ -221,7 +232,7 @@ export function LeadWizard({ ctx, places, initialServiceSlug }: Props) {
             );
           })}
           <Field
-            label="Descrivi il lavoro"
+            label={isAgency ? "Altri dettagli" : "Descrivi il lavoro"}
             htmlFor="description"
             help="Più dettagli dai, più preciso sarà il primo contatto. Non scrivere informazioni sulla salute (malattie, disabilità…): se servono per il lavoro, le passiamo solo all’azienda che scegli."
             className="sm:col-span-2"
@@ -237,6 +248,7 @@ export function LeadWizard({ ctx, places, initialServiceSlug }: Props) {
             <Input
               id="municipality"
               list="comuni-richiesta"
+              aria-invalid={invalidField === "municipality" || undefined}
               autoComplete="address-level2"
               value={municipality}
               onChange={(e) => setMunicipality(e.target.value)}
@@ -269,13 +281,13 @@ export function LeadWizard({ ctx, places, initialServiceSlug }: Props) {
       {step === 3 && (
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Nome e cognome" htmlFor="name" required className="sm:col-span-2">
-            <Input id="name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
+            <Input id="name" autoComplete="name" maxLength={80} aria-invalid={invalidField === "name" || undefined} value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
           <Field label="Email" htmlFor="email" required help="Ti mandiamo il codice per confermare la richiesta">
-            <Input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <Input id="email" type="email" autoComplete="email" maxLength={160} aria-invalid={invalidField === "email" || undefined} value={email} onChange={(e) => setEmail(e.target.value)} />
           </Field>
           <Field label="Telefono" htmlFor="phone" required help="L'azienda ti richiama a questo numero">
-            <Input id="phone" type="tel" autoComplete="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+            <Input id="phone" type="tel" autoComplete="tel" inputMode="tel" maxLength={25} aria-invalid={invalidField === "phone" || undefined} value={phone} onChange={(e) => setPhone(e.target.value)} />
           </Field>
           {/* Campo esca per i bot, invisibile alle persone */}
           <div aria-hidden className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
@@ -283,7 +295,7 @@ export function LeadWizard({ ctx, places, initialServiceSlug }: Props) {
             <input id="website" tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} />
           </div>
           <label className="flex items-start gap-3 text-body-s sm:col-span-2">
-            <input type="checkbox" className="mt-0.5 size-5 accent-primary" checked={privacy} onChange={(e) => setPrivacy(e.target.checked)} />
+            <input id="privacy" type="checkbox" className="mt-0.5 size-5 accent-primary" checked={privacy} onChange={(e) => setPrivacy(e.target.checked)} />
             <span>
               Ho letto l&apos;
               <a href="/privacy" target="_blank" className="font-semibold text-primary underline">

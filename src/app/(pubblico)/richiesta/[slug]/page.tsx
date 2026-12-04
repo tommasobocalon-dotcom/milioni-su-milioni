@@ -53,8 +53,10 @@ async function Request({ slug, service }: { slug: string; service?: string }) {
           </div>
           <div className="flex items-start gap-3 rounded-md bg-surface p-4">
             <p className="text-body-s">
-              <span className="font-semibold">Consiglio:</span> indica metri quadri e tempi anche se sono una stima. Il
-              primo contatto sarà più utile e il preventivo più preciso.
+              <span className="font-semibold">Consiglio:</span>{" "}
+              {ctx.partner.type === "agency"
+                ? "indica zona, budget e tempi anche se sono una stima: il primo contatto sarà più utile."
+                : "indica misure e tempi anche se sono una stima. Il primo contatto sarà più utile e il preventivo più preciso."}
             </p>
           </div>
         </aside>

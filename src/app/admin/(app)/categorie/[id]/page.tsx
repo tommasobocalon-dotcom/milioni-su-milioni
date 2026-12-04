@@ -7,6 +7,7 @@ import { requireAdmin } from "@/lib/auth/session";
 import { getCategoryAdmin, type CategoryAdmin } from "@/lib/data/taxonomy-admin";
 import { PRICE_UNIT_LABEL } from "@/lib/domain/format";
 import { CATEGORY_ICONS, formatOptions, PARTNER_TYPE_LABEL, PRICE_UNITS, QUESTION_TYPE_LABEL, QUESTION_TYPES } from "@/lib/domain/taxonomy";
+import { AGENCY_REQUEST_TYPES } from "@/lib/leads/options";
 import {
   createQuestionAction,
   createServiceAction,
@@ -162,13 +163,20 @@ function QuestionFields({ c, q, prefix }: { c: CategoryAdmin; q?: CategoryAdmin[
         <Input id={`${prefix}-help`} name="help" defaultValue={q?.help ?? ""} maxLength={200} />
       </Field>
       <Field label="Vale per" htmlFor={`${prefix}-service`}>
-        <Select id={`${prefix}-service`} name="serviceId" defaultValue={q?.serviceId ?? ""}>
+        <Select id={`${prefix}-service`} name="serviceId" defaultValue={q?.serviceId ?? (q?.requestType ? `richiesta:${q.requestType}` : "")}>
           <option value="">Tutta la categoria</option>
-          {c.services.map((s) => (
-            <option key={s.id} value={s.id}>
-              Solo «{s.name}»
-            </option>
-          ))}
+          {/* Le agenzie non scelgono un servizio ma un tipo di richiesta: le domande si legano a quello. */}
+          {c.partnerType === "agency"
+            ? AGENCY_REQUEST_TYPES.map((t) => (
+                <option key={t} value={`richiesta:${t}`}>
+                  Solo «{t}»
+                </option>
+              ))
+            : c.services.map((s) => (
+                <option key={s.id} value={s.id}>
+                  Solo «{s.name}»
+                </option>
+              ))}
         </Select>
       </Field>
       <Field label="Opzioni" htmlFor={`${prefix}-options`} help="Solo per «Scelta da un elenco»: una per riga, almeno due">
@@ -208,7 +216,7 @@ function Questions({ c }: { c: CategoryAdmin }) {
                     {q.required && <span className="text-error"> *</span>}
                   </span>
                   <span className="text-caption text-ink-2">
-                    {QUESTION_TYPE_LABEL[q.type]} · {q.serviceId ? `solo «${serviceName.get(q.serviceId) ?? "servizio"}»` : "tutta la categoria"}
+                    {QUESTION_TYPE_LABEL[q.type]} · {q.serviceId ? `solo «${serviceName.get(q.serviceId) ?? "servizio"}»` : q.requestType ? `solo «${q.requestType}»` : "tutta la categoria"}
                   </span>
                 </summary>
                 <div className="flex flex-col gap-3 pt-3">

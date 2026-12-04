@@ -19,7 +19,7 @@ test("un cliente invia una richiesta verificata con OTP a un idraulico", async (
 
   // 2. Dettagli
   await page.getByLabel("Tipo di immobile").selectOption("Appartamento");
-  await page.getByLabel("Metri quadri interessati").fill("8");
+  await page.getByLabel("Metri quadri del bagno").fill("8");
   await page.getByLabel("Descrivi il lavoro").fill("Vasca da sostituire con doccia filo pavimento.");
   await page.getByRole("button", { name: "Continua" }).click();
 

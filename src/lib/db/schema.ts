@@ -217,6 +217,8 @@ export const serviceQuestions = pgTable(
       .references(() => categories.id, { onDelete: "cascade" }),
     /** Se valorizzato la domanda vale solo per quel servizio, altrimenti per tutta la categoria. */
     serviceId: uuid("service_id").references(() => services.id, { onDelete: "cascade" }),
+    /** Solo agenzie: la domanda vale per quel tipo di richiesta (AGENCY_REQUEST_TYPES), che lì sostituisce i servizi. */
+    requestType: text("request_type"),
     key: text("key").notNull(),
     label: text("label").notNull(),
     help: text("help"),
