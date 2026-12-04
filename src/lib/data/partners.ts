@@ -186,7 +186,12 @@ export async function getRequestContext(slug: string) {
       .orderBy(asc(serviceQuestions.sortOrder)),
   ]);
 
-  return { partner: { ...p, href }, services: offered, questions };
+  // Azienda senza servizi nel listino: il cliente sceglie tra quelli della categoria, così trova le domande del suo lavoro
+  // invece del solo "Altro lavoro".
+  const choices = offered.length
+    ? offered
+    : await db.select({ id: services.id, name: services.name, slug: services.slug }).from(services).where(eq(services.categoryId, p.categoryId)).orderBy(asc(services.name));
+  return { partner: { ...p, href }, services: choices, questions };
 }
 
 export type RequestContext = NonNullable<Awaited<ReturnType<typeof getRequestContext>>>;
