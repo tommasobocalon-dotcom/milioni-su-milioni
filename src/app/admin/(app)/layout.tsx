@@ -19,7 +19,7 @@ async function OpenTicketsBadge() {
 async function AdminShell({ children }: { children: React.ReactNode }) {
   await requireAdmin();
   return (
-    <div className="flex min-h-screen flex-col lg:flex-row">
+    <div data-admin-shell className="flex min-h-screen flex-col lg:flex-row">
       <AdminSidebar
         siteHref={process.env.ADMIN_URL ? (process.env.APP_URL ?? "/") : "/"}
         ticketBadge={

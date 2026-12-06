@@ -244,6 +244,10 @@
   html {
     -webkit-text-size-adjust: 100%;
   }
+  /* Gestionale: niente rimbalzo in fondo e in cima (trackpad del Mac), che spostava il menu verde e scopriva lo sfondo sotto. */
+  html:has([data-admin-shell]) {
+    overscroll-behavior-y: none;
+  }
   body {
     background: var(--color-page);
     color: var(--color-ink);

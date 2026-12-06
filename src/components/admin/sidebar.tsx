@@ -100,32 +100,35 @@ function ActiveNavList({ badge }: { badge: React.ReactNode }) {
 /** Barra del Backoffice, come la sidebar partner; su telefono diventa una fila di schede scorrevole. */
 export function AdminSidebar({ ticketBadge, siteHref }: { ticketBadge: React.ReactNode; siteHref: string }) {
   return (
-    <aside className="flex shrink-0 flex-col bg-brand text-on-brand lg:sticky lg:top-0 lg:h-screen lg:w-64">
-      <div className="flex items-center justify-between px-4 py-4 lg:px-5 lg:py-6">
-        <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-          <Wordmark className="text-xl text-on-brand" href="/admin" label="Gestionale GecoItalia, panoramica" />
-          <span className="text-body-s font-semibold text-on-brand-muted">Gestionale</span>
-        </span>
-        <form action={logoutAdmin} className="lg:hidden">
-          <button className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-body-s text-on-brand-muted hover:text-on-brand">
-            <LogOut className="size-4" aria-hidden /> Esci
-          </button>
-        </form>
-      </div>
-      <nav aria-label="Gestionale" className="flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-1 lg:flex-col lg:overflow-visible lg:px-4">
-        <Suspense fallback={<NavList pathname={null} badge={null} />}>
-          <ActiveNavList badge={ticketBadge} />
-        </Suspense>
-      </nav>
-      <div className="hidden flex-col gap-1 p-4 lg:flex">
-        <a href={siteHref} className="inline-flex items-center gap-2 rounded-md px-3 py-2 text-body-s text-on-brand-muted hover:bg-bosco-700 hover:text-on-brand">
-          <Globe className="size-4" aria-hidden /> Vai al sito
-        </a>
-        <form action={logoutAdmin}>
-          <button className="inline-flex w-full items-center gap-2 rounded-md px-3 py-2 text-body-s text-on-brand-muted hover:bg-bosco-700 hover:text-on-brand">
-            <LogOut className="size-4" aria-hidden /> Esci
-          </button>
-        </form>
+    // Il verde riempie tutta la colonna (anche a pagina lunga); solo il contenuto del menu resta fermo mentre si scorre.
+    <aside className="shrink-0 bg-brand text-on-brand lg:w-64">
+      <div className="flex flex-col lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto">
+        <div className="flex items-center justify-between px-4 py-4 lg:px-5 lg:py-6">
+          <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+            <Wordmark className="text-xl text-on-brand" href="/admin" label="Gestionale GecoItalia, panoramica" />
+            <span className="text-body-s font-semibold text-on-brand-muted">Gestionale</span>
+          </span>
+          <form action={logoutAdmin} className="lg:hidden">
+            <button className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-body-s text-on-brand-muted hover:text-on-brand">
+              <LogOut className="size-4" aria-hidden /> Esci
+            </button>
+          </form>
+        </div>
+        <nav aria-label="Gestionale" className="flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-1 lg:flex-col lg:overflow-visible lg:px-4">
+          <Suspense fallback={<NavList pathname={null} badge={null} />}>
+            <ActiveNavList badge={ticketBadge} />
+          </Suspense>
+        </nav>
+        <div className="hidden flex-col gap-1 p-4 lg:flex">
+          <a href={siteHref} className="inline-flex items-center gap-2 rounded-md px-3 py-2 text-body-s text-on-brand-muted hover:bg-bosco-700 hover:text-on-brand">
+            <Globe className="size-4" aria-hidden /> Vai al sito
+          </a>
+          <form action={logoutAdmin}>
+            <button className="inline-flex w-full items-center gap-2 rounded-md px-3 py-2 text-body-s text-on-brand-muted hover:bg-bosco-700 hover:text-on-brand">
+              <LogOut className="size-4" aria-hidden /> Esci
+            </button>
+          </form>
+        </div>
       </div>
     </aside>
   );

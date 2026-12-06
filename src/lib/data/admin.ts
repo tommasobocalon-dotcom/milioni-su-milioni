@@ -20,6 +20,7 @@ import {
 import { profileCompleteness } from "@/lib/data/completeness";
 import { profileHref } from "@/lib/data/search";
 import { monthlyRecurringCents } from "@/lib/domain/admin";
+import { FREE_LEADS } from "@/lib/domain/free-plan";
 
 /** Nome del piano nel gestionale: il piano gratuito di lancio è un Base senza pagamento. */
 const planLabel = sql<string>`case when ${subscriptions.free} then 'Gratuito' else ${plans.name} end`;
@@ -556,6 +557,9 @@ const subscriptionFilterSql = (f: SubscriptionFilter): SQL =>
     disdetti: eq(subscriptions.status, "cancelled"),
   })[f];
 
+/** Richieste che contano per il piano gratuito dell'azienda della riga: consegnate con i contatti, segnalazioni accolte escluse. */
+const countedFreeLeads = sql`leads l where l.partner_id = ${subscriptions.partnerId} and l.charge = 'quota' and l.report_status is distinct from 'accepted'`;
+
 export async function listSubscriptionsAdmin(filter?: SubscriptionFilter) {
   return db
     .select({
@@ -572,6 +576,11 @@ export async function listSubscriptionsAdmin(filter?: SubscriptionFilter) {
       cancelAt: subscriptions.cancelAt,
       stripeSubscriptionId: subscriptions.stripeSubscriptionId,
       createdAt: subscriptions.createdAt,
+      // Piano gratuito: richieste che conta (stessa regola di freeLeadsUsed) e quando è arrivata la 3ª, cioè quando è finito.
+      freeLeads: sql<number>`case when ${subscriptions.free} then (select count(*) from ${countedFreeLeads}) end`.mapWith(Number),
+      freeEndedAt: sql<Date | null>`case when ${subscriptions.free} then (select l.delivered_at from ${countedFreeLeads} order by l.delivered_at offset ${FREE_LEADS - 1} limit 1) end`.mapWith(
+        (v) => (v ? new Date(v) : null),
+      ),
     })
     .from(subscriptions)
     .innerJoin(plans, eq(plans.id, subscriptions.planId))
