@@ -61,3 +61,8 @@ next-env.d.ts
 
 # worker di MapLibre copiato da scripts/copy-maplibre-worker.mjs (prebuild/predev)
 /public/maplibre-gl-worker.mjs
+
+# materiale privato (repository pubblico): media, report di sicurezza, piano aziendale
+/video/
+/Claude outputs/
+/founder/
