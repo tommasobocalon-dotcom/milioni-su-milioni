@@ -2,9 +2,8 @@ import Link from "next/link";
 import { Download } from "lucide-react";
 import { resolveLeadReportAction } from "@/app/admin/actions";
 import { ConfirmButton } from "@/components/admin/forms";
-import { ago, dateOnly } from "@/components/admin/ui";
+import { ago, dateOnly, dateTime } from "@/components/admin/ui";
 import { REPORT_REASONS } from "@/lib/domain/lead-rules";
-import { statusInfo } from "@/lib/leads/status";
 import { leadOutcome, sponsorshipState } from "@/lib/domain/admin";
 import { cn } from "@/lib/utils";
 import { aLuogo, formatEuro } from "@/lib/domain/format";
@@ -48,52 +47,83 @@ type LeadRow = {
   clientContacted: boolean | null;
 };
 
-export function LeadList({ leads, now, showPartner = true }: { leads: LeadRow[]; now: Date; showPartner?: boolean }) {
+/** A che punto è l'azienda con una richiesta consegnata, detto per il team (lo stato "Nuova" dell'Area Partner = non l'ha ancora aperta). */
+export const PARTNER_PROGRESS: Record<string, string> = {
+  new: "Non ancora aperta",
+  seen: "Aperta, cliente non ancora chiamato",
+  contacted: "Cliente chiamato",
+  quote_sent: "Preventivo inviato",
+  won: "Lavoro preso",
+  lost: "Lavoro perso",
+};
+
+/** Stato di una richiesta in una pillola sola, più una riga su azienda, risposta del cliente e segnalazione. */
+export function LeadState({ lead }: { lead: Pick<LeadRow, "verifiedAt" | "deliveredAt" | "charge" | "reportStatus" | "status" | "clientContacted"> }) {
+  const outcome = leadOutcome(lead);
+  const report = lead.reportStatus ? REPORT[lead.reportStatus as keyof typeof REPORT] : null;
   return (
-    <ul className="divide-y divide-line">
-      {leads.map((l) => {
-        const outcome = leadOutcome(l);
-        return (
-          <li key={l.id} className="grid gap-1 px-5 py-3 text-body-s md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:gap-4">
+    <span className="flex flex-col items-start gap-1">
+      <span className="flex flex-wrap gap-1.5">
+        <span className={cn(PILL, TONE[outcome.tone])}>{outcome.label}</span>
+        {report && <span className={cn(PILL, report.style)}>{report.label}</span>}
+      </span>
+      {outcome.key === "delivered" && <span className="text-caption text-ink-2">Azienda: {PARTNER_PROGRESS[lead.status] ?? lead.status}</span>}
+      {lead.clientContacted !== null && (
+        <span className={cn("text-caption font-semibold", lead.clientContacted ? "text-primary" : "text-error")}>
+          {lead.clientContacted ? "Il cliente dice: richiamato" : "Il cliente dice: nessuno l'ha richiamato"}
+        </span>
+      )}
+    </span>
+  );
+}
+
+const COLUMNS = { partner: "md:grid-cols-[88px_minmax(0,1fr)_minmax(0,200px)_240px]", own: "md:grid-cols-[88px_minmax(0,1fr)_240px]" } as const;
+
+/** Elenco delle richieste: quando, cosa e chi, per quale azienda, a che punto è. Il titolo apre la scheda della richiesta. */
+export function LeadList({ leads, now, showPartner = true }: { leads: LeadRow[]; now: Date; showPartner?: boolean }) {
+  const cols = showPartner ? COLUMNS.partner : COLUMNS.own;
+  return (
+    <div>
+      <div aria-hidden className={cn("hidden gap-4 border-b border-line px-5 py-2 text-caption font-semibold text-ink-2 md:grid", cols)}>
+        <span>Arrivata</span>
+        <span>Richiesta e cliente</span>
+        {showPartner && <span>Azienda</span>}
+        <span>Stato</span>
+      </div>
+      <ul className="divide-y divide-line">
+        {leads.map((l) => (
+          <li key={l.id} className={cn("grid gap-2 px-5 py-3 text-body-s md:items-start md:gap-4", cols)}>
+            <span className="text-caption text-ink-2 md:pt-0.5" title={dateTime.format(l.createdAt)}>
+              {ago(l.createdAt, now)}
+            </span>
             <span className="flex min-w-0 flex-col gap-0.5">
-              <span className="truncate font-semibold">
-                {l.requestType} · {l.category} {aLuogo(l.municipality)}
-              </span>
-              <span className="truncate text-caption text-ink-2">
-                {l.clientName} ·{" "}
-                <a href={`mailto:${l.clientEmail}`} className="text-primary underline">
-                  {l.clientEmail}
-                </a>{" "}
-                · {l.clientPhone}
-                {showPartner && (
-                  <>
-                    {" · per "}
-                    <Link href={`/admin/partner/${l.partnerId}`} className="text-primary underline">
-                      {l.partnerName}
-                    </Link>
-                  </>
-                )}
+              <Link href={`/admin/richieste/${l.id}`} className="font-semibold text-ink hover:text-primary hover:underline">
+                {l.requestType}
+              </Link>
+              <span className="text-caption text-ink-2">
+                {l.category} {aLuogo(l.municipality)} · {l.clientName || "Account eliminato"}
               </span>
             </span>
-            <span className="flex flex-wrap items-center gap-2 text-caption text-ink-2">
-              <span title={dateOnly.format(l.createdAt)}>{ago(l.createdAt, now)}</span>
-              {outcome.key === "delivered" && <span className={cn(PILL, statusInfo(l.status).tone)}>{statusInfo(l.status).label}</span>}
-              <span className={cn(PILL, TONE[outcome.tone])}>{outcome.label}</span>
-              {l.clientContacted !== null && (
-                <span className={cn(PILL, l.clientContacted ? TONE.ok : TONE.bad)}>{l.clientContacted ? "Cliente richiamato" : "Cliente non richiamato"}</span>
-              )}
-              {l.reportStatus && <span className={cn(PILL, REPORT[l.reportStatus as keyof typeof REPORT].style)}>{REPORT[l.reportStatus as keyof typeof REPORT].label}</span>}
-            </span>
-            {l.reportStatus && <ReportDecision lead={l} />}
+            {showPartner && (
+              <Link href={`/admin/partner/${l.partnerId}`} className="min-w-0 truncate text-primary hover:underline md:pt-0.5">
+                {l.partnerName}
+              </Link>
+            )}
+            <LeadState lead={l} />
+            {l.reportStatus && (
+              <div className="md:col-span-full">
+                <ReportDecision lead={l} />
+              </div>
+            )}
           </li>
-        );
-      })}
-    </ul>
+        ))}
+      </ul>
+    </div>
   );
 }
 
 /** Segnalazione dell'azienda (PRD §7.4): motivo e, se è ancora aperta, la decisione del team. */
-function ReportDecision({ lead }: { lead: LeadRow }) {
+export function ReportDecision({ lead }: { lead: LeadRow }) {
   const reason = REPORT_REASONS.find((r) => r.value === lead.reportReason)?.label ?? lead.reportReason;
   return (
     <div className="flex flex-col gap-2 md:col-span-2 md:flex-row md:items-center md:justify-between">

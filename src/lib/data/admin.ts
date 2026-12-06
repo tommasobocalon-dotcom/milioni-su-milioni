@@ -5,12 +5,14 @@ import {
   areaRequests,
   auditLogs,
   categories,
+  leadEvents,
   leads,
   municipalities,
   partnerMembers,
   partners,
   plans,
   provinces,
+  services,
   subscriptions,
   supportTickets,
   users,
@@ -384,12 +386,32 @@ export async function listAudit(q?: string) {
 // ---------------------------------------------------------------------------
 
 export const LEAD_FILTERS = [
-  { value: "consegnate", label: "Consegnate" },
-  { value: "senza-contatti", label: "Senza contatti" },
-  { value: "non-consegnate", label: "Non consegnate (7 giorni)" },
-  { value: "da-confermare", label: "Codice non confermato (7 giorni)" },
-  { value: "segnalate", label: "Segnalate" },
-  { value: "non-richiamati", label: "Cliente non richiamato" },
+  { value: "consegnate", label: "Consegnate", hint: "Arrivate all'azienda con i contatti del cliente: è il caso normale." },
+  {
+    value: "senza-contatti",
+    label: "Senza contatti",
+    hint: "L'azienda era sul piano gratuito e aveva finito le 3 richieste: le vede senza nome e telefono finché non sceglie un piano.",
+  },
+  {
+    value: "non-consegnate",
+    label: "Non consegnate",
+    hint: "Ultimi 7 giorni. L'azienda non era più online: al cliente abbiamo proposto altre aziende.",
+  },
+  {
+    value: "da-confermare",
+    label: "Codice non confermato",
+    hint: "Ultimi 7 giorni. Il cliente non ha inserito il codice arrivato per email, quindi l'azienda non l'ha ricevuta. Se sono tante, controlla che le email partano.",
+  },
+  {
+    value: "segnalate",
+    label: "Segnalate",
+    hint: "L'azienda dice che la richiesta non è valida. Se la accogli, non conta più tra quelle ricevute.",
+  },
+  {
+    value: "non-richiamati",
+    label: "Cliente non richiamato",
+    hint: "Il cliente ha risposto all'email \"Com'è andata?\" dicendo che nessuno l'ha richiamato.",
+  },
 ] as const;
 export type LeadFilter = (typeof LEAD_FILTERS)[number]["value"];
 
@@ -448,6 +470,51 @@ export async function listLeadsAdmin({ q, filter, partnerId, limit = 200 }: { q?
     // Le segnalazioni da decidere in cima, poi le più recenti.
     .orderBy(sql`${leads.reportStatus} = 'open' desc nulls last`, desc(leads.createdAt))
     .limit(limit);
+}
+
+/** Scheda di una richiesta nel gestionale: tutto quello che ha scritto il cliente e la sua storia. */
+export async function getLeadAdmin(id: string) {
+  const [lead] = await db
+    .select({
+      id: leads.id,
+      createdAt: leads.createdAt,
+      clientName: leads.clientName,
+      clientEmail: leads.clientEmail,
+      clientPhone: leads.clientPhone,
+      requestType: leads.requestType,
+      answers: leads.answers,
+      description: leads.description,
+      timing: leads.timing,
+      callbackSlot: leads.callbackSlot,
+      category: categories.name,
+      service: services.name,
+      municipality: municipalities.name,
+      partnerId: partners.id,
+      partnerName: partners.displayName,
+      status: leads.status,
+      charge: leads.charge,
+      verifiedAt: leads.verifiedAt,
+      deliveredAt: leads.deliveredAt,
+      reportStatus: leads.reportStatus,
+      reportReason: leads.reportReason,
+      reportedAt: leads.reportedAt,
+      followUpSentAt: leads.followUpSentAt,
+      clientContacted: leads.clientContacted,
+      clientAnsweredAt: leads.clientAnsweredAt,
+    })
+    .from(leads)
+    .innerJoin(partners, eq(partners.id, leads.partnerId))
+    .innerJoin(categories, eq(categories.id, leads.categoryId))
+    .innerJoin(municipalities, eq(municipalities.id, leads.municipalityId))
+    .leftJoin(services, eq(services.id, leads.serviceId))
+    .where(eq(leads.id, id));
+  if (!lead) return null;
+  const events = await db
+    .select({ id: leadEvents.id, message: leadEvents.message, createdAt: leadEvents.createdAt })
+    .from(leadEvents)
+    .where(eq(leadEvents.leadId, id))
+    .orderBy(leadEvents.createdAt);
+  return { ...lead, events };
 }
 
 export async function countLeadsByFilter(partnerId?: string): Promise<Record<LeadFilter | "all", number>> {
