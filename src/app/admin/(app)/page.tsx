@@ -281,23 +281,26 @@ function DailyBars({ days }: { days: { day: string; n: number }[] }) {
         <span>{label(days[0].day)}</span>
         <span>oggi</span>
       </div>
-      <table className="sr-only">
-        <caption>Richieste confermate negli ultimi 30 giorni</caption>
-        <thead>
-          <tr>
-            <th scope="col">Giorno</th>
-            <th scope="col">Richieste</th>
-          </tr>
-        </thead>
-        <tbody>
-          {days.map((d) => (
-            <tr key={d.day}>
-              <td>{label(d.day)}</td>
-              <td>{d.n}</td>
+      {/* sr-only sul contenitore: una <table> non rispetta l'altezza di 1px e allungava la pagina oltre il menu. */}
+      <div className="sr-only">
+        <table>
+          <caption>Richieste confermate negli ultimi 30 giorni</caption>
+          <thead>
+            <tr>
+              <th scope="col">Giorno</th>
+              <th scope="col">Richieste</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {days.map((d) => (
+              <tr key={d.day}>
+                <td>{label(d.day)}</td>
+                <td>{d.n}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </figure>
   );
 }
