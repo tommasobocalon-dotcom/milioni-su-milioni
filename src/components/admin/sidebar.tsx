@@ -3,14 +3,15 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Globe, Inbox, LayoutDashboard, LifeBuoy, LogOut, Settings, Store } from "lucide-react";
+import { CreditCard, Globe, Inbox, LayoutDashboard, LifeBuoy, LogOut, Settings, Store } from "lucide-react";
 import { logoutAdmin } from "@/app/admin/actions";
 import { Wordmark } from "@/components/site/wordmark";
 import { cn } from "@/lib/utils";
 
 /**
- * Menu del gestionale in 5 voci (27/11/2026, prima 10): le pagine vicine stanno sotto la stessa voce e si
- * raggiungono dalle schede in cima alla pagina (SectionTabs).
+ * Menu del gestionale in 6 voci (27/11/2026, prima 10): le pagine vicine stanno sotto la stessa voce e si
+ * raggiungono dalle schede in cima alla pagina (SectionTabs). Abbonamenti ha anche una voce sua (6/12/2026) e resta
+ * tra le schede di Aziende.
  */
 const SECTIONS = [
   { href: "/admin", label: "Da fare", icon: LayoutDashboard, tabs: [] },
@@ -26,6 +27,7 @@ const SECTIONS = [
       { href: "/admin/fatture", label: "Fatture" },
     ],
   },
+  { href: "/admin/abbonamenti", label: "Abbonamenti", icon: CreditCard, tabs: [] },
   { href: "/admin/richieste", label: "Richieste clienti", icon: Inbox, tabs: [] },
   {
     href: "/admin/zone",
@@ -43,8 +45,12 @@ const under = (pathname: string, href: string) => pathname === href || pathname.
 const sectionOf = (pathname: string | null) =>
   pathname ? SECTIONS.find((s) => (s.tabs.length ? s.tabs.some((t) => under(pathname, t.href)) : s.href === "/admin" ? pathname === s.href : under(pathname, s.href))) : undefined;
 
+/** Voce accesa nel menu: quella con lo stesso indirizzo se c'è (Abbonamenti), altrimenti la sezione delle schede. */
+const menuItemOf = (pathname: string | null) =>
+  (pathname && SECTIONS.find((s) => !s.tabs.length && s.href !== "/admin" && under(pathname, s.href))) || sectionOf(pathname);
+
 function NavList({ pathname, badge }: { pathname: string | null; badge: React.ReactNode }) {
-  const current = sectionOf(pathname);
+  const current = menuItemOf(pathname);
   return (
     <>
       {SECTIONS.map(({ href, label, icon: Icon, badge: hasBadge }) => (
