@@ -231,6 +231,11 @@ export function InvoiceList({ rows, showPartner = true }: { rows: AdminInvoice[]
                 {dateOnly.format(i.createdAt)} · imponibile {formatEuro(i.subtotalCents)}, IVA {formatEuro(i.taxCents)}
                 {i.description && ` · ${i.description}`}
               </span>
+              {i.period && (
+                <span className="text-caption font-semibold text-ink">
+                  Piano valido dal {dateOnly.format(i.period.start)} al {dateOnly.format(i.period.end)}
+                </span>
+              )}
             </span>
             <span className="flex flex-wrap items-center gap-3 text-caption">
               {i.pdfUrl && (

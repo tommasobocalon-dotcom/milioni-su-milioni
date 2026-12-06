@@ -42,6 +42,22 @@ describe("toInvoiceRow", () => {
     });
   });
 
+  // La "data di scadenza" del PDF di Stripe è la scadenza del pagamento: il periodo del piano sta nelle righe.
+  it("periodo coperto dall'abbonamento, preso dalle righe; nessun periodo per i pacchetti pagati una volta", () => {
+    const at = (iso: string) => Date.parse(iso) / 1000;
+    const monthly = toInvoiceRow({
+      ...invoice,
+      lines: { data: [{ description: "1 × Piano Premium (a €199.00/mese)", period: { start: at("2026-12-03T21:05:00Z"), end: at("2027-01-03T21:05:00Z") } }] },
+    } as never);
+    expect(monthly.period).toEqual({ start: new Date("2026-12-03T21:05:00Z"), end: new Date("2027-01-03T21:05:00Z") });
+
+    const oneOff = toInvoiceRow({
+      ...invoice,
+      lines: { data: [{ description: "Sponsorizzato nella ricerca · 48 ore", period: { start: at("2026-12-03T21:08:00Z"), end: at("2026-12-03T21:08:00Z") } }] },
+    } as never);
+    expect(oneOff.period).toBeUndefined();
+  });
+
   it("fattura senza IVA, cliente espanso e bozza senza numero", () => {
     const row = toInvoiceRow({ ...invoice, number: null, status: "draft", customer: { id: "cus_2" }, total_taxes: null, invoice_pdf: null } as never);
     expect(row).toMatchObject({ number: null, status: "draft", customerId: "cus_2", taxCents: 0, pdfUrl: null });

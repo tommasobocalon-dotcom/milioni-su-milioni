@@ -24,7 +24,16 @@ export type InvoiceRow = {
   description: string;
   pdfUrl: string | null;
   pageUrl: string | null;
+  /** Periodo coperto dall'abbonamento (righe con inizio e fine diversi); assente per i pacchetti pagati una volta. */
+  period?: { start: Date; end: Date };
 };
+
+/** Periodo del piano dalle righe della fattura: la "data di scadenza" del PDF di Stripe è solo quella del pagamento. */
+function coveredPeriod(lines: Stripe.InvoiceLineItem[]): InvoiceRow["period"] {
+  const spans = lines.map((l) => l.period).filter((p) => p && p.end > p.start);
+  if (!spans.length) return undefined;
+  return { start: new Date(Math.min(...spans.map((p) => p.start)) * 1000), end: new Date(Math.max(...spans.map((p) => p.end)) * 1000) };
+}
 
 export function toInvoiceRow(inv: Stripe.Invoice): InvoiceRow {
   return {
@@ -45,6 +54,7 @@ export function toInvoiceRow(inv: Stripe.Invoice): InvoiceRow {
       .join(" · "),
     pdfUrl: inv.invoice_pdf ?? null,
     pageUrl: inv.hosted_invoice_url ?? null,
+    period: coveredPeriod(inv.lines.data),
   };
 }
 
