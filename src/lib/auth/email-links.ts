@@ -87,21 +87,25 @@ export async function passwordSetupPath(userId: string, audience: Audience = "cl
   return data.user?.email ? recoveryPath(userId, data.user.email, audience) : null;
 }
 
-/** Email con il link di conferma; `tokenHash` da `generateLink({ type: "signup" })`. Dopo la conferma si entra nell'area scelta. */
+/**
+ * Email con il link di conferma e lo stesso token come codice (`properties` di `generateLink({ type: "signup" })`): chi
+ * legge la posta sul telefono scrive il codice sulla pagina rimasta aperta sul computer e continua da lì.
+ */
 export async function sendVerificationEmail(
   user: { id: string; email: string; name: string },
-  tokenHash: string,
+  token: { hashed_token: string; email_otp: string },
   audience: Audience = "client",
   next?: string,
-): Promise<DevLink> {
-  const link = `${appUrl()}/accedi/conferma-email?token=${tokenHash}${areaParam(audience)}${next ? `&next=${encodeURIComponent(next)}` : ""}`;
+): Promise<DevLink & { devCode?: string }> {
+  const link = `${appUrl()}/accedi/conferma-email?token=${token.hashed_token}${areaParam(audience)}${next ? `&next=${encodeURIComponent(next)}` : ""}`;
   await sendEmail(
     user.email,
     "Conferma la tua email su GecoItalia",
     `Ciao ${user.name},\n\nconferma che questo indirizzo è tuo (il link vale un'ora):\n\n${link}\n\n` +
+      `Hai lasciato la pagina aperta su un altro dispositivo, per esempio il computer? Scrivi lì questo codice:\n\n${token.email_otp}\n\n` +
       `Se non hai creato un account su GecoItalia, ignora questa email.`,
   );
-  return showDevLinks() ? { devLink: link } : {};
+  return showDevLinks() ? { devLink: link, devCode: token.email_otp } : {};
 }
 
 /** Rimanda il link di conferma a un account non ancora confermato (la password resta quella scelta). */
@@ -111,5 +115,5 @@ export async function sendEmailVerificationLink(user: { id: string; email: strin
   const { data, error } = await admin().auth.admin.generateLink({ type: "signup", email: user.email } as { type: "signup"; email: string; password: string });
   // Già confermato (o sparito da Supabase): niente da mandare.
   if (error) return {};
-  return sendVerificationEmail(user, data.properties.hashed_token, audience, next);
+  return sendVerificationEmail(user, data.properties, audience, next);
 }

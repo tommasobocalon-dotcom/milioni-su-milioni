@@ -4,6 +4,7 @@ import { useState, useSyncExternalStore, useTransition } from "react";
 import Link from "next/link";
 import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import { signIn, signUp, type SignUpResult } from "@/app/accedi/actions";
+import { confirmEmailCode } from "@/app/accedi/conferma-email/actions";
 import type { Audience } from "@/lib/auth/session";
 import { GoogleIcon } from "@/components/site/provider-icons";
 import { Turnstile } from "@/components/site/turnstile";
@@ -42,7 +43,7 @@ const COPY = {
 } as const;
 
 /** In sviluppo e sul sito di prova l'email non parte davvero: il link si apre da qui. */
-function DevLinkNotice({ href }: { href?: string }) {
+function DevLinkNotice({ href, code }: { href?: string; code?: string }) {
   if (!href) return null;
   return (
     <p className="rounded-md border border-dashed border-info bg-info-soft p-3 text-body-s break-all text-info">
@@ -50,7 +51,42 @@ function DevLinkNotice({ href }: { href?: string }) {
       <a href={href} className="font-semibold underline">
         Apri il link
       </a>
+      {code && <> oppure usa il codice {code}</>}
     </p>
+  );
+}
+
+/** Il codice dell'email, per chi legge la posta su un altro dispositivo e vuole continuare da qui. */
+function CodeForm({ email, audience, next }: { email: string; audience: Audience; next?: string }) {
+  const [code, setCode] = useState("");
+  const [error, setError] = useState<string>();
+  const [pending, start] = useTransition();
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(undefined);
+    // Se il codice è giusto l'azione fa redirect e non torna qui.
+    start(async () => setError((await confirmEmailCode(email, code, audience, next))?.error));
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-3 rounded-md border border-line p-4" noValidate>
+      <Field label="Hai aperto l'email su un altro dispositivo? Scrivi qui il codice" htmlFor="email-code" error={error}>
+        <Input
+          id="email-code"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          maxLength={12}
+          value={code}
+          aria-invalid={!!error}
+          aria-describedby={error ? "email-code-error" : undefined}
+          onChange={(e) => setCode(e.target.value)}
+        />
+      </Field>
+      <Button type="submit" variant="secondary" disabled={pending}>
+        {pending ? "Verifica…" : "Conferma con il codice"}
+      </Button>
+    </form>
   );
 }
 
@@ -80,7 +116,7 @@ export function LoginForm({
   const [turnstileReset, setTurnstileReset] = useState(0);
   const [error, setError] = useState<Exclude<SignUpResult, { ok: true }> | null>(null);
   // Account creato: si entra dopo aver aperto il link di conferma.
-  const [sent, setSent] = useState<{ email: string; devLink?: string } | null>(null);
+  const [sent, setSent] = useState<{ email: string; devLink?: string; devCode?: string } | null>(null);
   const [pending, start] = useTransition();
   const signup = mode === "signup";
   const copy = COPY[audience];
@@ -125,8 +161,9 @@ export function LoginForm({
         <p className="text-body">
           Ti abbiamo mandato un link a <strong>{sent.email}</strong>. Aprilo entro un&apos;ora per confermare l&apos;indirizzo ed entrare.
         </p>
+        <CodeForm email={sent.email} audience={audience} next={next} />
         <p className="text-body-s text-ink-2">Non la trovi? Guarda nella posta indesiderata. Se il link scade, accedi con email e password e te ne mandiamo un altro.</p>
-        <DevLinkNotice href={sent.devLink} />
+        <DevLinkNotice href={sent.devLink} code={sent.devCode} />
       </div>
     );
   }
@@ -310,6 +347,8 @@ export function LoginForm({
           {pending ? (signup ? "Creazione account…" : "Accesso…") : signup ? copy.signupButton : "Accedi"} <ArrowRight aria-hidden />
         </Button>
       </form>
+
+      {error?.codeEmail && <CodeForm email={error.codeEmail} audience={audience} next={next} />}
 
       {demo && !signup && (
         <p className="rounded-md border border-dashed border-info bg-info-soft p-3 text-body-s text-info">

@@ -19,9 +19,9 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { supabaseServer } from "@/lib/supabase/server";
 
 /** `devLink`: in sviluppo e sul sito di prova, il link di conferma rimandato (l'email non parte davvero). */
-export type AuthResult = { ok: false; error: string; field?: "name" | "email" | "password"; devLink?: string };
+export type AuthResult = { ok: false; error: string; field?: "name" | "email" | "password"; devLink?: string; codeEmail?: string };
 /** La creazione dell'account ha in più la spunta su Termini e privacy; se va bene si aspetta la conferma dell'email. */
-export type SignUpResult = AuthResult | { ok: false; error: string; field: "terms"; devLink?: undefined } | { ok: true; email: string; devLink?: string };
+export type SignUpResult = AuthResult | { ok: false; error: string; field: "terms"; devLink?: undefined; codeEmail?: undefined } | { ok: true; email: string; devLink?: string; devCode?: string };
 
 /** Anti forza bruta per email: oltre 10 password sbagliate in 15 minuti l'accesso si ferma. */
 const FAILED_LIMIT = { attempts: 10, minutes: 15 };
@@ -74,7 +74,7 @@ export async function signIn(rawEmail: string, password: string, next?: string, 
       logError("[auth] link di conferma non rimandato:", e);
       return { devLink: undefined };
     });
-    return { ok: false, error: "Prima conferma la tua email: ti abbiamo mandato di nuovo il link. Aprilo per entrare.", devLink };
+    return { ok: false, error: "Prima conferma la tua email: ti abbiamo mandato di nuovo il link e un codice. Apri il link o scrivi il codice qui sotto.", devLink, codeEmail: email };
   }
   if (error && error.code !== "invalid_credentials") {
     if (error.status === 429) return { ok: false, error: "Troppi tentativi da questo dispositivo. Riprova tra qualche minuto." };
@@ -151,11 +151,11 @@ export async function signUp(
   await markSignupBrowser(id);
   await linkWithinHourlyLimit(id, "email_verify");
   // Un intoppo del provider email non blocca la registrazione: al primo accesso il link si rimanda.
-  const { devLink } = await sendVerificationEmail({ id, email, name }, data.properties.hashed_token, audience, next).catch((e) => {
+  const dev = await sendVerificationEmail({ id, email, name }, data.properties, audience, next).catch((e) => {
     logError("[auth] email di conferma non inviata:", e);
-    return { devLink: undefined };
+    return {};
   });
-  return { ok: true, email, devLink };
+  return { ok: true, email, ...dev };
 }
 
 /** Esce dall'accesso clienti (Area cliente). */
