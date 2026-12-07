@@ -110,9 +110,10 @@ export async function registerPartner(_prev: SignupState, formData: FormData): P
     await tx.insert(auditLogs).values({ actor: user.email, action: "partner.signup", entity: "partner", entityId: p.id, data: { slug, terms: LEGAL_VERSION } });
     return p.id;
   });
-  // La scheda va online solo dopo la verifica del team (listingStatus): chi controlla deve saperlo subito.
+  // La scheda va online solo dopo la verifica del team (listingStatus): chi controlla deve saperlo subito. Il nome
+  // nell'oggetto: alertTeam manda lo stesso oggetto al massimo ogni 10 minuti, e due iscrizioni vicine non vanno perse.
   await alertTeam(
-    "Nuova azienda da verificare",
+    `Nuova azienda da verificare: ${d.displayName}`,
     `${d.displayName} (${d.businessName}, P.IVA ${d.vatNumber}) si è iscritta con ${user.email}.\n\n` +
       `La scheda va online solo dopo la verifica di partita IVA e sede: ${adminBaseUrl(process.env.ADMIN_URL, process.env.APP_URL ?? "http://localhost:3000")}/partner/${partnerId}`,
   );
