@@ -1,6 +1,6 @@
 "use server";
 
-import { and, count, eq, gt, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -11,6 +11,7 @@ import { logError } from "@/lib/domain/log";
 import { alertTeam } from "@/lib/notify";
 import { TURNSTILE_ERROR, turnstileOk } from "@/lib/security/turnstile";
 import { springTrap } from "@/lib/security/trap";
+import { FAILED_LIMIT, releaseLoginAttempt, reserveLoginAttempt } from "@/lib/security/login-attempts";
 import { db } from "@/lib/db/client";
 import { auditLogs, oauthAccounts, users } from "@/lib/db/schema";
 import { normalizeEmail } from "@/lib/domain/otp";
@@ -24,18 +25,7 @@ export type AuthResult = { ok: false; error: string; field?: "name" | "email" | 
 /** La creazione dell'account ha in più la spunta su Termini e privacy; se va bene si aspetta la conferma dell'email. */
 export type SignUpResult = AuthResult | { ok: false; error: string; field: "terms"; devLink?: undefined; codeEmail?: undefined } | { ok: true; email: string; devLink?: string; devCode?: string };
 
-/** Anti forza bruta per email: oltre 10 password sbagliate in 15 minuti l'accesso si ferma. */
-const FAILED_LIMIT = { attempts: 10, minutes: 15 };
 const UNAVAILABLE = "Accesso non disponibile in questo momento. Riprova tra qualche minuto.";
-
-async function recentFailures(email: string) {
-  const since = new Date(Date.now() - FAILED_LIMIT.minutes * 60_000);
-  const [row] = await db
-    .select({ n: count() })
-    .from(auditLogs)
-    .where(and(eq(auditLogs.entity, "login"), eq(auditLogs.entityId, email), eq(auditLogs.action, "auth.login_failed"), gt(auditLogs.createdAt, since)));
-  return row?.n ?? 0;
-}
 
 function parseEmail(raw: string) {
   const parsed = z.email().safeParse(normalizeEmail(raw));
@@ -60,13 +50,13 @@ export async function signIn(rawEmail: string, password: string, next?: string, 
   // Prima dei limiti: l'allarme parte anche se l'IP è già frenato. L'account non esiste, quindi poi "Email o password non corretti".
   await springTrap(email, "accesso");
   if (await ipRateLimited("login", 50, 15)) return { ok: false, error: "Troppi tentativi da questo dispositivo. Riprova tra qualche minuto." };
-  const failures = await recentFailures(email);
-  if (failures >= FAILED_LIMIT.attempts) {
-    return { ok: false, error: `Troppi tentativi sbagliati. Riprova tra ${FAILED_LIMIT.minutes} minuti.` };
-  }
+  const attempt = await reserveLoginAttempt(email);
+  if (!attempt) return { ok: false, error: `Troppi tentativi sbagliati. Riprova tra ${FAILED_LIMIT.minutes} minuti.` };
 
   const previous = await currentClaims();
   const { data, error } = await (await supabaseServer()).auth.signInWithPassword({ email, password });
+  // Solo una password sbagliata conta per il blocco: password giusta o errore del servizio liberano il tentativo.
+  if (!(error?.code === "invalid_credentials" || (!error && !data.session))) await releaseLoginAttempt(attempt.id);
 
   if (error?.code === "email_not_confirmed") {
     // Password giusta, email mai confermata: si rimanda il link (al massimo 3 all'ora) e si entra dopo averlo aperto.
@@ -85,9 +75,8 @@ export async function signIn(rawEmail: string, password: string, next?: string, 
     return { ok: false, error: UNAVAILABLE };
   }
   if (error || !data.session) {
-    await db.insert(auditLogs).values({ actor: email, action: "auth.login_failed", entity: "login", entityId: email });
     // Con questo errore l'accesso all'email si ferma: il team lo sa subito, può essere un attacco (al massimo un'email ogni 10 minuti).
-    if (failures + 1 === FAILED_LIMIT.attempts) {
+    if (attempt.n === FAILED_LIMIT.attempts) {
       const [user] = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
       await alertTeam(
         "Accesso bloccato per troppe password sbagliate",
