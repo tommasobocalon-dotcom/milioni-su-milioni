@@ -82,6 +82,7 @@ export const dateOnly = new Intl.DateTimeFormat("it-IT", { day: "numeric", month
 const ACTION_LABEL: Record<string, string> = {
   "auth.signup": "Registrazione",
   "auth.login_failed": "Password sbagliata",
+  "auth.trap": "Trappola: tentativo su un account finto",
   "auth.password_reset": "Password reimpostata",
   "auth.email_verified": "Email confermata",
   "auth.password_cleared_on_verify": "Email confermata da un altro browser: password da scegliere di nuovo",
