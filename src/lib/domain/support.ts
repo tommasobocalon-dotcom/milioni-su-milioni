@@ -99,6 +99,8 @@ export function parseAddress(raw: string): { email: string; name: string | null 
 
 const ENTITIES: Record<string, string> = { nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", apos: "'" };
 
+const CLOSE_TAG = { style: /<\/style/gi, script: /<\/script/gi, head: /<\/head/gi };
+
 /** Toglie i blocchi <style>, <script> e <head> con il contenuto; uno mai chiuso si toglie fino in fondo. */
 function dropBlocks(html: string): string {
   const open = /<(style|script|head)\b/gi;
@@ -106,7 +108,7 @@ function dropBlocks(html: string): string {
   let from = 0;
   for (let m = open.exec(html); m; m = open.exec(html)) {
     out += html.slice(from, m.index);
-    const close = new RegExp(`</${m[1]}`, "gi");
+    const close = CLOSE_TAG[m[1].toLowerCase() as keyof typeof CLOSE_TAG];
     close.lastIndex = open.lastIndex;
     const c = close.exec(html);
     const end = c ? html.indexOf(">", c.index) : -1;
