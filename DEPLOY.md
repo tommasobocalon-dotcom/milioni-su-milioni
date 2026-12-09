@@ -380,8 +380,12 @@ L'app si collega a Supabase sempre in TLS. Per controllare anche che dall'altra 
    attivo (rifiuta le connessioni non cifrate) e **Download certificate** (`prod-ca-2021.crt`).
 2. Vercel → Environment Variables (Production e Preview): `DATABASE_CA_CERT` = il contenuto del file, da
    `-----BEGIN CERTIFICATE-----` a `-----END CERTIFICATE-----` compresi. Poi un nuovo deploy.
-3. Se il certificato è sbagliato la build si ferma (il sito online resta quello di prima): togliere la variabile e
-   ricontrollare. Codice in `databaseSsl` (`src/lib/db/url.ts`).
+3. Se il certificato è sbagliato la build si ferma alle migrazioni, che usano lo stesso TLS (`scripts/db-connection.ts`),
+   e il sito online resta quello di prima: togliere la variabile e ricontrollare. Codice in `databaseSsl` (`src/lib/db/url.ts`).
+
+Fatto il 9/12/2026: SSL obbligatorio su Supabase e `DATABASE_CA_CERT` su Vercel (solo Production, su una riga con `\n`;
+le anteprime restano in TLS senza verifica). Certificato "Supabase Root 2021 CA", scade il 26/4/2031, valido anche per il
+pooler (`*.pooler.supabase.com`).
 
 I ruoli `anon` e `authenticated` della Data API di Supabase non vedono nessuna tabella (migrazione `0004`), l'Area
 Partner e l'Area cliente passano da ruoli PostgreSQL con RLS (`geco_partner`, `geco_client`).
@@ -392,9 +396,11 @@ Partner e l'Area cliente passano da ruoli PostgreSQL con RLS (`geco_partner`, `g
 - **CodeQL** (`.github/workflows/codeql.yml`): analisi di sicurezza del codice a ogni push, sulle PR e ogni lunedì;
   risultati in GitHub → **Security → Code scanning**.
 - **Dependabot** (`.github/dependabot.yml`): PR settimanali con gli aggiornamenti raggruppati.
-- Da attivare a mano una volta (GitHub → Settings → **Advanced Security**, gratis sui repository pubblici):
-  **Dependabot alerts**, **Dependabot security updates**, **Secret Protection** con **Push protection** (blocca un push
-  che contiene una chiave Stripe, Brevo, Supabase…).
+- Attivi su GitHub → Settings → **Advanced Security** (gratis sui repository pubblici; dal 9/12/2026 tutti): **Dependency
+  graph**, **Dependabot alerts**, **Malware alerts**, **Dependabot security updates**, **Private vulnerability
+  reporting** (chi trova una falla la segnala in privato), **Secret Protection** con **Push protection** (blocca un push
+  che contiene una chiave Stripe, Brevo, Supabase…). Avvisi di CodeQL rivisti il 9/12/2026: ReDoS sulle email in
+  arrivo corretto, gli altri chiusi come falsi positivi con il motivo.
 
 ### Storage dei file in produzione
 
