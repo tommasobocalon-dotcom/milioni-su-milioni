@@ -10,6 +10,7 @@ import { ipRateLimited } from "@/lib/security/ip-limit";
 import { logError } from "@/lib/domain/log";
 import { alertTeam } from "@/lib/notify";
 import { TURNSTILE_ERROR, turnstileOk } from "@/lib/security/turnstile";
+import { springTrap } from "@/lib/security/trap";
 import { db } from "@/lib/db/client";
 import { auditLogs, oauthAccounts, users } from "@/lib/db/schema";
 import { normalizeEmail } from "@/lib/domain/otp";
@@ -56,6 +57,8 @@ export async function signIn(rawEmail: string, password: string, next?: string, 
   const email = parseEmail(rawEmail);
   if (!email) return { ok: false, error: "Controlla l'indirizzo email", field: "email" };
   if (!password || password.length > PASSWORD_MAX) return { ok: false, error: "Inserisci la password", field: "password" };
+  // Prima dei limiti: l'allarme parte anche se l'IP è già frenato. L'account non esiste, quindi poi "Email o password non corretti".
+  await springTrap(email, "accesso");
   if (await ipRateLimited("login", 50, 15)) return { ok: false, error: "Troppi tentativi da questo dispositivo. Riprova tra qualche minuto." };
   const failures = await recentFailures(email);
   if (failures >= FAILED_LIMIT.attempts) {
@@ -113,6 +116,7 @@ export async function signUp(
   const problem = passwordProblem(password);
   if (problem) return { ok: false, error: problem, field: "password" };
   if (acceptedTerms !== true) return { ok: false, error: "Per creare l'account devi accettare i Termini e l'Informativa privacy", field: "terms" };
+  await springTrap(email, "registrazione");
   if (await ipRateLimited("signup", 20, 60)) return { ok: false, error: "Troppi tentativi da questo dispositivo. Riprova tra qualche minuto." };
   if (!(await turnstileOk(turnstileToken))) return { ok: false, error: TURNSTILE_ERROR };
 
@@ -176,6 +180,7 @@ export type LinkResult = { ok: true; devLink?: string } | AuthResult;
 export async function requestPasswordReset(rawEmail: string, turnstileToken?: string, audience: Audience = "client"): Promise<LinkResult> {
   const email = parseEmail(rawEmail);
   if (!email) return { ok: false, error: "Controlla l'indirizzo email", field: "email" };
+  await springTrap(email, "recupero password");
   if (await ipRateLimited("password_reset", 10, 60)) return { ok: false, error: "Troppe richieste da questo dispositivo. Riprova tra un'ora." };
   if (!(await turnstileOk(turnstileToken))) return { ok: false, error: TURNSTILE_ERROR };
   const { devLink } = await sendPasswordResetLink(email, audience);

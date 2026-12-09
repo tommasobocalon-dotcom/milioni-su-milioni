@@ -342,8 +342,20 @@ Attiva dal 16/11/2026: regola **"Rate limit auth paths"** (Vercel → `geco` →
 `/richiesta`, `/assistenza`, `/registrazione-partner`: oltre 60 richieste al minuto per IP risponde 429. Il piano Hobby
 ne consente 3. I webhook (`/api/...`) restano fuori.
 
+**Account trappola** (`TRAP_EMAILS`, `src/lib/security/trap.ts`): uno o più indirizzi finti, separati da virgola,
+che nessuno del team usa (es. `admin@gecoitalia.it`, purché non sia una casella vera). Chi prova ad accedere, a
+registrarsi o a recuperare la password con uno di questi è quasi certamente un intruso: il team riceve l'allarme
+"Trappola: tentativo su un account finto" con l'IP (destinatari di `ALERT_EMAILS`) e il tentativo resta in
+`audit_logs` (`auth.trap`). Non blocca niente e risponde come per un'email qualsiasi. La variabile va solo su Vercel
+(Production), mai nel codice: il repository è pubblico. Senza variabile la trappola è spenta.
+
 Altre opzioni, sempre dalla dashboard Vercel e non dal codice:
 
+- **Vercel Firewall → Rules → Bot Management → Bot Protection** (gratis su tutti i piani): sfida JavaScript ai client
+  che fingono di essere un browser (script, scanner). I bot verificati (Googlebot, webhook di Stripe) passano da soli.
+  Partire con **Log** per una settimana, controllare in Firewall che non tocchi cron (`/api/cron/...`) e webhook, poi
+  **Challenge**; se li tocca, regola personalizzata con azione **Bypass** su `/api/`. L'**OWASP Core Ruleset** (attacchi
+  tipo SQL injection) c'è solo su Pro con progetto Priority ed è a pagamento.
 - **Vercel Firewall → Attack Challenge Mode**: da attivare in caso di attacco in corso; presenta una
   sfida ai client sospetti.
 - **Vercel Firewall → Rate Limiting**: regola per IP sulle rotte sensibili (`/accedi`, `/auth/*`,
