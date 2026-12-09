@@ -87,24 +87,49 @@ const EMAIL = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
 /** "Mario Rossi <mario@x.it>", "\"Rossi, Mario\" <mario@x.it>" oppure solo "mario@x.it". */
 export function parseAddress(raw: string): { email: string; name: string | null } | null {
   const value = raw.trim();
-  const angle = /^(.*)<([^<>]+)>\s*$/.exec(value);
-  const email = (angle ? angle[2] : value).trim().toLowerCase();
-  if (!EMAIL.test(email)) return null;
-  const name = angle ? angle[1].trim().replace(/^"(.*)"$/, "$1").trim() : "";
+  // Senza espressioni con backtracking: il mittente arriva da email esterne (vedi htmlToText).
+  const lt = value.lastIndexOf("<");
+  const inner = lt >= 0 && value.endsWith(">") ? value.slice(lt + 1, -1) : null;
+  const angle = inner && !inner.includes(">") ? inner : null;
+  const email = (angle ?? value).trim().toLowerCase();
+  if (email.length > 254 || !EMAIL.test(email)) return null;
+  const name = angle ? value.slice(0, lt).trim().replace(/^"(.*)"$/, "$1").trim() : "";
   return { email, name: name || null };
 }
 
 const ENTITIES: Record<string, string> = { nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", apos: "'" };
 
-/** Testo leggibile da un'email solo HTML (quando il provider non manda la versione testo). */
+/** Toglie i blocchi <style>, <script> e <head> con il contenuto; uno mai chiuso si toglie fino in fondo. */
+function dropBlocks(html: string): string {
+  const open = /<(style|script|head)\b/gi;
+  let out = "";
+  let from = 0;
+  for (let m = open.exec(html); m; m = open.exec(html)) {
+    out += html.slice(from, m.index);
+    const close = new RegExp(`</${m[1]}`, "gi");
+    close.lastIndex = open.lastIndex;
+    const c = close.exec(html);
+    const end = c ? html.indexOf(">", c.index) : -1;
+    if (end < 0) return out;
+    from = open.lastIndex = end + 1;
+  }
+  return out + html.slice(from);
+}
+
+/**
+ * Testo leggibile da un'email solo HTML (quando il provider non manda la versione testo). L'HTML arriva da fuori
+ * (assistenza): niente espressioni che tornano indietro, prima un'email costruita apposta teneva il server 17 secondi.
+ * Il risultato è testo semplice, mostrato con l'escape di React: non è un filtro anti-XSS.
+ */
 export function htmlToText(html: string): string {
-  return html
-    .replace(/<(style|script|head)[^>]*>[\s\S]*?<\/\1>/gi, "")
+  return dropBlocks(html)
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<\/(p|div|li|tr|h[1-6])>/gi, "\n")
-    .replace(/<[^>]+>/g, "")
+    .replace(/<[^<>]*>/g, "")
     .replace(/&(nbsp|amp|lt|gt|quot|#39|apos);/g, (_, e: string) => ENTITIES[e])
-    .replace(/[ \t]+\n/g, "\n")
+    .split("\n")
+    .map((line) => line.trimEnd())
+    .join("\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }

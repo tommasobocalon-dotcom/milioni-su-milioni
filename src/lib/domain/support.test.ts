@@ -66,6 +66,13 @@ describe("indirizzi email", () => {
     expect(parseAddress("<>")).toBeNull();
   });
 
+  it("resta veloce con un mittente costruito per rallentarlo", () => {
+    const start = performance.now();
+    parseAddress("<".repeat(60_000));
+    parseAddress(`a@${".".repeat(60_000)}`);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+
   it("riconosce i mittenti automatici e la nostra casella", () => {
     expect(isAutomatedSender("noreply@stripe.com", [])).toBe(true);
     expect(isAutomatedSender("no-reply+abc@example.com", [])).toBe(true);
@@ -125,6 +132,20 @@ describe("email in arrivo", () => {
 describe("html in testo", () => {
   it("toglie stili e tag, tiene gli a capo", () => {
     expect(htmlToText("<style>p{}</style><div>Uno<br>Due</div>Tre&nbsp;quattro")).toBe("Uno\nDue\nTre quattro");
+  });
+
+  it("toglie anche un blocco script mai chiuso e gli spazi a fine riga", () => {
+    expect(htmlToText("<p>Ciao   </p><SCRIPT type=x>alert(1)")).toBe("Ciao");
+    expect(htmlToText("<head><title>x</title></head>Testo")).toBe("Testo");
+  });
+
+  // Email in arrivo costruite apposta (assistenza): le espressioni con backtracking bloccavano il server per secondi.
+  it("resta veloce con un'email html costruita per rallentarlo", () => {
+    const start = performance.now();
+    htmlToText("<style".repeat(30_000));
+    htmlToText(" ".repeat(60_000) + "x");
+    htmlToText("<a".repeat(30_000));
+    expect(performance.now() - start).toBeLessThan(500);
   });
 });
 
