@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { PartnerSignupForm, type OptionGroup } from "@/components/site/partner-signup-form";
+import { logoutBusiness } from "@/app/accedi/actions";
 import { ButtonLink } from "@/components/ui/button";
 import { userOfAreas } from "@/lib/auth/session";
 import { getCategories, getMunicipalities, getOpenProvinceCodes } from "@/lib/data/catalog";
@@ -95,9 +96,13 @@ async function SignupStep() {
   return (
     <>
       <Steps current={1} />
-      <p className="text-body-s">
-        Accesso come <strong>{user.email}</strong>: sarai il titolare dell&apos;account aziendale.
-      </p>
+      <div className="text-body-s">
+        Accesso come <strong>{user.email}</strong>: sarai il titolare dell&apos;account aziendale.{" "}
+        {/* Chi arriva qui da "Area aziende" con una sessione ancora aperta deve poter cambiare account. */}
+        <form action={logoutBusiness} className="inline">
+          <button className="font-semibold text-primary underline">Non sei tu? Esci</button>
+        </form>
+      </div>
       <PartnerSignupForm categories={categoryGroups} places={placeGroups} />
     </>
   );

@@ -289,3 +289,10 @@
     padding-inline: 2rem;
   }
 }
+
+/* Pulsante fluttuante di iubenda: la configurazione del pannello lo accende anche con floatingPreferencesButtonDisplay
+   false e sul telefono copre i campi dei moduli. "Preferenze cookie" sta già nel footer. Il :not(#…) alza la
+   specificità sopra il CSS di iubenda, che mette anche lui !important. */
+.iubenda-tp-btn[data-tp-float]:not(#geco) {
+  display: none !important;
+}
