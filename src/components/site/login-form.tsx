@@ -95,11 +95,9 @@ const providerLink =
 
 export function LoginForm({
   audience,
-  demo,
   notice,
 }: {
   audience: Audience;
-  demo?: { email: string; password: string };
   notice?: React.ReactNode;
 }) {
   const next = useQueryParam("next");
@@ -349,12 +347,6 @@ export function LoginForm({
       </form>
 
       {error?.codeEmail && <CodeForm email={error.codeEmail} audience={audience} next={next} />}
-
-      {demo && !signup && (
-        <p className="rounded-md border border-dashed border-info bg-info-soft p-3 text-body-s text-info">
-          Ambiente di prova: azienda <strong>{demo.email}</strong> con password <strong>{demo.password}</strong>.
-        </p>
-      )}
     </div>
   );
 }

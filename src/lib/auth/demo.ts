@@ -1,4 +1,4 @@
-/** Utente azienda dei dati di esempio locali (scripts/seed.ts), mostrato a schermo solo in sviluppo. */
+/** Utente azienda dei dati di esempio locali (scripts/seed.ts). */
 export const DEMO_ACCOUNT = { email: "mario@rossiimpianti.it", password: "geco-demo-2026" } as const;
 
 /** Amministratore dei dati di esempio locali: entra nel gestionale /admin con la stessa password di prova. */

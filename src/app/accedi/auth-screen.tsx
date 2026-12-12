@@ -4,11 +4,9 @@ import { Suspense } from "react";
 import { Check, Gift } from "lucide-react";
 import { LoginForm, type Audience } from "@/components/site/login-form";
 import { Wordmark } from "@/components/site/wordmark";
-import { DEMO_ACCOUNT } from "@/lib/auth/demo";
 import { getSessionUser, landingPathFor } from "@/lib/auth/session";
 import { getFreePlanOpen } from "@/lib/data/plans";
 import { FREE_LEADS } from "@/lib/domain/free-plan";
-import { demoMode } from "@/lib/demo-mode";
 import { cn } from "@/lib/utils";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -111,8 +109,6 @@ const SCREEN = {
 
 export function AuthScreen({ audience, searchParams }: { audience: Audience; searchParams: SearchParams }) {
   const screen = SCREEN[audience];
-  // Il conto di prova è un'azienda: lo mostriamo solo dove serve.
-  const demo = demoMode() && audience === "business" ? DEMO_ACCOUNT : undefined;
   return (
     <AuthShell audience={audience}>
       <Suspense fallback={null}>
@@ -121,7 +117,6 @@ export function AuthScreen({ audience, searchParams }: { audience: Audience; sea
       {/* Un solo modulo, mai sostituito dopo il caricamento: quello che si scrive non va perso. */}
       <LoginForm
         audience={audience}
-        demo={demo}
         notice={
           <Suspense fallback={null}>
             <OAuthNotice searchParams={searchParams} />
