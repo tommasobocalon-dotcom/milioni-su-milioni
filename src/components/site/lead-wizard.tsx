@@ -13,13 +13,17 @@ import { cn } from "@/lib/utils";
 
 const STEPS = ["Tipo di richiesta", "Dettagli", "Luogo e tempi", "I tuoi contatti", "Verifica"];
 
+/** Cliente entrato dall'accesso clienti: contatti già scritti e niente codice se l'email resta quella dell'account. */
+export type LeadClient = { name: string; email: string; phone: string };
+
 type Props = {
   ctx: RequestContext;
   places: string[];
   initialServiceSlug?: string;
+  client?: LeadClient | null;
 };
 
-export function LeadWizard({ ctx, places, initialServiceSlug }: Props) {
+export function LeadWizard({ ctx, places, initialServiceSlug, client }: Props) {
   const router = useRouter();
   const isAgency = ctx.partner.type === "agency";
   const initialService = ctx.services.find((s) => s.slug === initialServiceSlug) ?? null;
@@ -31,9 +35,12 @@ export function LeadWizard({ ctx, places, initialServiceSlug }: Props) {
   const [municipality, setMunicipality] = useState("");
   const [timing, setTiming] = useState<(typeof TIMINGS)[number] | "">("");
   const [slot, setSlot] = useState<(typeof CALLBACK_SLOTS)[number] | "">("");
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
+  const [name, setName] = useState(client?.name ?? "");
+  const [email, setEmail] = useState(client?.email ?? "");
+  const [phone, setPhone] = useState(client?.phone ?? "");
+  // Stessa regola del server (normalizeEmail): con l'email dell'account la richiesta parte senza codice.
+  const trusted = !!client && email.trim().toLowerCase() === client.email.toLowerCase();
+  const steps = client ? STEPS.slice(0, 4) : STEPS;
   const [privacy, setPrivacy] = useState(false);
   const [marketing, setMarketing] = useState(false);
   const [website, setWebsite] = useState("");
@@ -120,6 +127,7 @@ export function LeadWizard({ ctx, places, initialServiceSlug }: Props) {
         else if (res.field) setInvalidField(res.field);
         return;
       }
+      if (res.confirmed) return router.push(`/richiesta/inviata/${res.leadId}`);
       setLeadId(res.leadId);
       setMaskedEmail(res.maskedEmail);
       setDevCode(res.devCode);
@@ -151,10 +159,10 @@ export function LeadWizard({ ctx, places, initialServiceSlug }: Props) {
     <div className="flex flex-col gap-6 rounded-lg border border-line bg-surface p-6 md:p-8">
       <div className="flex flex-col gap-2">
         <p className="text-body-s text-ink-2">
-          Passo {step + 1} di {STEPS.length} · {STEPS[step]}
+          Passo {step + 1} di {steps.length} · {steps[step]}
         </p>
-        <ol className="grid grid-cols-5 gap-1.5" aria-hidden>
-          {STEPS.map((s, i) => (
+        <ol className={cn("grid gap-1.5", client ? "grid-cols-4" : "grid-cols-5")} aria-hidden>
+          {steps.map((s, i) => (
             <li key={s} className={cn("h-1.5 rounded-full", i <= step ? "bg-primary" : "bg-muted")} />
           ))}
         </ol>
@@ -282,7 +290,7 @@ export function LeadWizard({ ctx, places, initialServiceSlug }: Props) {
           <Field label="Nome e cognome" htmlFor="name" required className="sm:col-span-2">
             <Input id="name" autoComplete="name" maxLength={80} aria-invalid={invalidField === "name" || undefined} value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
-          <Field label="Email" htmlFor="email" required help="Ti mandiamo il codice per confermare la richiesta">
+          <Field label="Email" htmlFor="email" required help={trusted ? "È l'email del tuo account: niente codice da confermare" : "Ti mandiamo il codice per confermare la richiesta"}>
             <Input id="email" type="email" autoComplete="email" maxLength={160} aria-invalid={invalidField === "email" || undefined} value={email} onChange={(e) => setEmail(e.target.value)} />
           </Field>
           <Field label="Telefono" htmlFor="phone" required help="L'azienda ti richiama a questo numero">
@@ -361,7 +369,7 @@ export function LeadWizard({ ctx, places, initialServiceSlug }: Props) {
         )}
         {step < 4 ? (
           <Button type="button" onClick={next} disabled={pending}>
-            {step === 3 ? (pending ? "Invio…" : "Invia e verifica") : "Continua"}
+            {step === 3 ? (pending ? "Invio…" : trusted ? "Invia la richiesta" : "Invia e verifica") : "Continua"}
             <ArrowRight aria-hidden />
           </Button>
         ) : (

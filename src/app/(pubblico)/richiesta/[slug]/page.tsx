@@ -3,12 +3,16 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ArrowLeft } from "lucide-react";
-import { LeadWizard } from "@/components/site/lead-wizard";
+import { desc, eq } from "drizzle-orm";
+import { LeadWizard, type LeadClient } from "@/components/site/lead-wizard";
 import { TrackEvent } from "@/components/site/track-event";
 import { LogoPartner } from "@/components/ui/logo-partner";
+import { userOfAreas } from "@/lib/auth/session";
 import { getMunicipalities } from "@/lib/data/catalog";
 import { getRequestContext } from "@/lib/data/partners";
 import { listPublicPartnerPaths } from "@/lib/data/paths";
+import { db } from "@/lib/db/client";
+import { leads, users } from "@/lib/db/schema";
 
 export const metadata: Metadata = { title: "Richiedi un contatto", robots: { index: false } };
 
@@ -30,7 +34,7 @@ export default function RequestPage({ params, searchParams }: PageProps<"/richie
 }
 
 async function Request({ slug, service }: { slug: string; service?: string }) {
-  const [ctx, places] = await Promise.all([getRequestContext(slug), getMunicipalities()]);
+  const [ctx, places, client] = await Promise.all([getRequestContext(slug), getMunicipalities(), leadClient()]);
   if (!ctx || ctx.partner.accountStatus !== "active") notFound();
   return (
     <div className="flex flex-col gap-6">
@@ -40,7 +44,7 @@ async function Request({ slug, service }: { slug: string; service?: string }) {
       </Link>
       <h1 className="font-display text-h1">Richiedi un contatto a {ctx.partner.displayName}</h1>
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <LeadWizard ctx={ctx} places={places.map((p) => `${p.name} (${p.provinceCode})`)} initialServiceSlug={service} />
+        <LeadWizard ctx={ctx} places={places.map((p) => `${p.name} (${p.provinceCode})`)} initialServiceSlug={service} client={client} />
         <aside className="flex flex-col gap-4 self-start rounded-lg bg-subtle p-6">
           <div className="flex items-center gap-3">
             <LogoPartner name={ctx.partner.displayName} src={ctx.partner.logoUrl} size={48} />
@@ -63,4 +67,13 @@ async function Request({ slug, service }: { slug: string; service?: string }) {
       </div>
     </div>
   );
+}
+
+/** Cliente entrato dall'accesso clienti con email confermata: nome ed email dell'account, telefono dell'ultima richiesta. */
+async function leadClient(): Promise<LeadClient | null> {
+  const user = await userOfAreas(["client"]);
+  if (!user?.verifiedAt) return null;
+  const [last] = await db.select({ phone: leads.clientPhone }).from(leads).where(eq(leads.clientEmail, user.email)).orderBy(desc(leads.createdAt)).limit(1);
+  const [account] = await db.select({ phone: users.phone }).from(users).where(eq(users.id, user.id));
+  return { name: user.name, email: user.email, phone: account?.phone ?? last?.phone ?? "" };
 }

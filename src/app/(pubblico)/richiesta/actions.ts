@@ -4,6 +4,7 @@ import { and, eq, isNotNull } from "drizzle-orm";
 import { updateTag } from "next/cache";
 import { z } from "zod";
 import { issueOtp, OtpRateLimitError, verifyOtp } from "@/lib/auth/otp-service";
+import { userOfAreas } from "@/lib/auth/session";
 import { ipRateLimited } from "@/lib/security/ip-limit";
 import { logError } from "@/lib/domain/log";
 import { TURNSTILE_ERROR, turnstileOk } from "@/lib/security/turnstile";
@@ -40,7 +41,7 @@ const RequestSchema = z.object({
 export type LeadRequestInput = z.input<typeof RequestSchema>;
 
 export type SubmitResult =
-  | { ok: true; leadId: string; maskedEmail: string; devCode?: string }
+  | { ok: true; leadId: string; maskedEmail: string; devCode?: string; /** Già confermata: cliente entrato con la stessa email. */ confirmed?: boolean }
   | { ok: false; error: string; field?: string };
 
 export async function submitLeadRequest(input: LeadRequestInput): Promise<SubmitResult> {
@@ -101,6 +102,13 @@ export async function submitLeadRequest(input: LeadRequestInput): Promise<Submit
     marketingConsent: data.marketing,
   });
 
+  // Cliente entrato dall'accesso clienti con questa email, già confermata: il codice non aggiunge niente.
+  const client = await userOfAreas(["client"]);
+  if (client?.verifiedAt && normalizeEmail(client.email) === email) {
+    await deliverLead({ id: leadId, email, partnerName: ctx.partner.displayName });
+    return { ok: true, leadId, maskedEmail: maskEmail(email), confirmed: true };
+  }
+
   try {
     const { code } = await issueOtp({ purpose: "lead", channel: "email", target: email, leadId });
     await sendCode(email, ctx.partner.displayName, code);
@@ -159,21 +167,24 @@ export async function verifyLeadRequest(leadId: string, code: string): Promise<V
     if (check === "wrong") return { ok: false, error: "Codice non corretto. Controlla l'email e riprova." };
     if (check === "expired") return { ok: false, error: "Il codice è scaduto: chiedine uno nuovo." };
     if (check === "locked") return { ok: false, error: "Troppi tentativi: chiedi un nuovo codice." };
-
-    const { outcome, partnerId, freeEnded } = await confirmLead(lead.id);
-    if (outcome === "delivered") {
-      await bestEffort("avviso al partner", notifyPartner(partnerId, lead.id, freeEnded));
-      await bestEffort(
-        "conferma al cliente",
-        sendEmail(
-          lead.email,
-          `Richiesta inviata a ${lead.partnerName}`,
-          `Abbiamo inviato la tua richiesta a ${lead.partnerName}, che ti ricontatterà nella fascia oraria che hai indicato. Tra qualche giorno ti chiederemo com'è andata.`,
-        ),
-      );
-    }
+    await deliverLead(lead);
   }
   return { ok: true, leadId: lead.id };
+}
+
+/** Email confermata (codice o accesso clienti): la richiesta parte e avvisa azienda e cliente. */
+async function deliverLead(lead: { id: string; email: string; partnerName: string }) {
+  const { outcome, partnerId, freeEnded } = await confirmLead(lead.id);
+  if (outcome !== "delivered") return;
+  await bestEffort("avviso al partner", notifyPartner(partnerId, lead.id, freeEnded));
+  await bestEffort(
+    "conferma al cliente",
+    sendEmail(
+      lead.email,
+      `Richiesta inviata a ${lead.partnerName}`,
+      `Abbiamo inviato la tua richiesta a ${lead.partnerName}, che ti ricontatterà nella fascia oraria che hai indicato. Tra qualche giorno ti chiederemo com'è andata.`,
+    ),
+  );
 }
 
 export async function resendLeadCode(leadId: string): Promise<{ ok: boolean; error?: string; devCode?: string }> {
