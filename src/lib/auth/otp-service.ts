@@ -5,7 +5,7 @@ import { otpCodes } from "@/lib/db/schema";
 import { checkOtp, generateOtpCode, hashOtp, OTP_TTL_MINUTES, type OtpCheck } from "@/lib/domain/otp";
 
 /** Limiti anti-abuso per destinatario (PRD §5.5, requisiti antispam). */
-const LIMITS = { perTenMinutes: 3, perDay: 8 };
+export const OTP_LIMITS = { perTenMinutes: 3, perDay: 8 };
 
 function pepper(): string {
   const p = process.env.OTP_PEPPER;
@@ -37,7 +37,7 @@ export async function issueOtp(input: {
     })
     .from(otpCodes)
     .where(and(eq(otpCodes.target, input.target), gt(otpCodes.createdAt, new Date(now.getTime() - 24 * 3600_000))));
-  if (last10 >= LIMITS.perTenMinutes || last24 >= LIMITS.perDay) throw new OtpRateLimitError();
+  if (last10 >= OTP_LIMITS.perTenMinutes || last24 >= OTP_LIMITS.perDay) throw new OtpRateLimitError();
 
   const code = generateOtpCode();
   const expiresAt = new Date(now.getTime() + OTP_TTL_MINUTES * 60_000);

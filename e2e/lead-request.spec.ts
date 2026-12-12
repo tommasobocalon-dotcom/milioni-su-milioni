@@ -131,3 +131,33 @@ test("un cliente entrato che cambia email conferma comunque con il codice", asyn
   await page.getByRole("button", { name: "Invia e verifica" }).click();
   await expect(page.getByRole("heading", { name: "Conferma la tua email" })).toBeVisible();
 });
+
+test("un cliente entrato non manda più di 3 richieste senza codice in 10 minuti", async ({ page }) => {
+  await page.goto("/accedi");
+  await page.getByRole("button", { name: "Crea account" }).click();
+  await page.getByLabel(/^Nome e cognome/).fill("Cliente Insistente");
+  await page.getByRole("textbox", { name: /^Email/ }).fill(email());
+  await page.getByLabel(/^Password/).fill("password di prova 1");
+  await page.getByLabel(/^Accetto i termini/).check();
+  await page.getByRole("button", { name: "Crea il tuo account" }).click();
+  await confirmEmail(page);
+  await expect(page).toHaveURL(/\/area-cliente$/);
+
+  for (let i = 0; i < 4; i++) {
+    await page.goto("/richiesta/elettro-zanon");
+    await page.getByLabel("Pronto intervento").check();
+    await page.getByRole("button", { name: "Continua" }).click();
+    await page.getByLabel("Tipo di immobile").selectOption("Appartamento");
+    await page.getByRole("button", { name: "Continua" }).click();
+    await page.getByLabel("Comune dell'intervento").fill("Padova");
+    await page.getByLabel("Il prima possibile").check();
+    await page.getByLabel("Qualsiasi orario").check();
+    await page.getByRole("button", { name: "Continua" }).click();
+    await page.getByLabel("Telefono").fill(phone());
+    await page.getByRole("checkbox").first().check();
+    await page.getByRole("button", { name: "Invia la richiesta" }).click();
+    if (i < 3) await expect(page).toHaveURL(/\/richiesta\/inviata\//);
+  }
+  await expect(page.getByText("Hai inviato molte richieste: riprova tra qualche minuto.")).toBeVisible();
+  await expect(page).toHaveURL(/\/richiesta\/elettro-zanon$/);
+});

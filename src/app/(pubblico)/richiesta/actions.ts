@@ -1,9 +1,9 @@
 "use server";
 
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq, gt, isNotNull, sql } from "drizzle-orm";
 import { updateTag } from "next/cache";
 import { z } from "zod";
-import { issueOtp, OtpRateLimitError, verifyOtp } from "@/lib/auth/otp-service";
+import { issueOtp, OTP_LIMITS, OtpRateLimitError, verifyOtp } from "@/lib/auth/otp-service";
 import { userOfAreas } from "@/lib/auth/session";
 import { ipRateLimited } from "@/lib/security/ip-limit";
 import { logError } from "@/lib/domain/log";
@@ -85,6 +85,12 @@ export async function submitLeadRequest(input: LeadRequestInput): Promise<Submit
   }
 
   const email = normalizeEmail(data.email);
+  // Cliente entrato dall'accesso clienti con questa email, già confermata: il codice non aggiunge niente.
+  const client = await userOfAreas(["client"]);
+  const trusted = !!client?.verifiedAt && normalizeEmail(client.email) === email;
+  // Senza codice manca il limite per email di issueOtp: stesso limite contando le richieste di quell'email.
+  if (trusted && (await tooManyLeads(email))) return { ok: false, error: "Hai inviato molte richieste: riprova tra qualche minuto." };
+
   const leadId = await createPendingLead({
     partnerId: ctx.partner.id,
     categoryId: ctx.partner.categoryId,
@@ -102,9 +108,7 @@ export async function submitLeadRequest(input: LeadRequestInput): Promise<Submit
     marketingConsent: data.marketing,
   });
 
-  // Cliente entrato dall'accesso clienti con questa email, già confermata: il codice non aggiunge niente.
-  const client = await userOfAreas(["client"]);
-  if (client?.verifiedAt && normalizeEmail(client.email) === email) {
+  if (trusted) {
     await deliverLead({ id: leadId, email, partnerName: ctx.partner.displayName });
     return { ok: true, leadId, maskedEmail: maskEmail(email), confirmed: true };
   }
@@ -118,6 +122,18 @@ export async function submitLeadRequest(input: LeadRequestInput): Promise<Submit
     if (e instanceof DeliveryError) return codeFailed(e);
     throw e;
   }
+}
+
+async function tooManyLeads(email: string): Promise<boolean> {
+  const now = Date.now();
+  const [{ last10, last24 }] = await db
+    .select({
+      last10: sql<number>`count(*) filter (where ${leads.createdAt} > ${new Date(now - 10 * 60_000).toISOString()}::timestamptz)::int`,
+      last24: sql<number>`count(*)::int`,
+    })
+    .from(leads)
+    .where(and(eq(leads.clientEmail, email), gt(leads.createdAt, new Date(now - 24 * 3600_000))));
+  return last10 >= OTP_LIMITS.perTenMinutes || last24 >= OTP_LIMITS.perDay;
 }
 
 /** Il codice di verifica della richiesta arriva per email (dal 14/11/2026 niente più SMS). */
