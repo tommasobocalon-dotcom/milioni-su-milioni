@@ -560,6 +560,10 @@ const subscriptionFilterSql = (f: SubscriptionFilter): SQL =>
 /** Richieste che contano per il piano gratuito dell'azienda della riga: consegnate con i contatti, segnalazioni accolte escluse. */
 const countedFreeLeads = sql`leads l where l.partner_id = ${subscriptions.partnerId} and l.charge = 'quota' and l.report_status is distinct from 'accepted'`;
 
+// Il gratuito chiuso dalla scelta di un piano a pagamento (syncSubscription) è storia, non una disdetta: in elenco
+// comparirebbe come "Gratuito" accanto al piano pagato della stessa azienda.
+const listedSubscription = not(and(eq(subscriptions.free, true), eq(subscriptions.status, "cancelled"))!);
+
 export async function listSubscriptionsAdmin(filter?: SubscriptionFilter) {
   return db
     .select({
@@ -585,7 +589,7 @@ export async function listSubscriptionsAdmin(filter?: SubscriptionFilter) {
     .from(subscriptions)
     .innerJoin(plans, eq(plans.id, subscriptions.planId))
     .innerJoin(partners, eq(partners.id, subscriptions.partnerId))
-    .where(filter ? subscriptionFilterSql(filter) : undefined)
+    .where(and(listedSubscription, filter ? subscriptionFilterSql(filter) : undefined))
     .orderBy(sql`${subscriptions.status} = 'suspended' desc`, subscriptions.currentPeriodEnd)
     .limit(300);
 }
@@ -596,7 +600,8 @@ export async function countSubscriptionsByFilter(): Promise<Record<SubscriptionF
       all: count(),
       ...Object.fromEntries(SUBSCRIPTION_FILTERS.map((f) => [f.value, sql<number>`count(*) filter (where ${subscriptionFilterSql(f.value)})`.mapWith(Number)])),
     })
-    .from(subscriptions);
+    .from(subscriptions)
+    .where(listedSubscription);
   return r as Record<SubscriptionFilter | "all", number>;
 }
 
