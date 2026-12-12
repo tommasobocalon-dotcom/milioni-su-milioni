@@ -7,7 +7,7 @@ import { signIn, signUp, type SignUpResult } from "@/app/accedi/actions";
 import { confirmEmailCode } from "@/app/accedi/conferma-email/actions";
 import type { Audience } from "@/lib/auth/session";
 import { GoogleIcon } from "@/components/site/provider-icons";
-import { Turnstile } from "@/components/site/turnstile";
+import { Turnstile, useTurnstile } from "@/components/site/turnstile";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
@@ -110,8 +110,7 @@ export function LoginForm({
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [accepted, setAccepted] = useState(false);
-  const [turnstileToken, setTurnstileToken] = useState("");
-  const [turnstileReset, setTurnstileReset] = useState(0);
+  const turnstile = useTurnstile();
   const [error, setError] = useState<Exclude<SignUpResult, { ok: true }> | null>(null);
   // Account creato: si entra dopo aver aperto il link di conferma.
   const [sent, setSent] = useState<{ email: string; devLink?: string; devCode?: string } | null>(null);
@@ -131,11 +130,11 @@ export function LoginForm({
     setError(null);
     start(async () => {
       // Se va tutto bene l'azione fa redirect e non torna qui.
-      const res = signup ? await signUp(name, email, password, next, audience, turnstileToken, accepted) : await signIn(email, password, next, audience);
+      const res = signup ? await signUp(name, email, password, next, audience, await turnstile.getToken(), accepted) : await signIn(email, password, next, audience);
       if (res?.ok) setSent(res);
       else if (res) {
         setError(res);
-        if (signup) setTurnstileReset((n) => n + 1);
+        if (signup) turnstile.reset();
       }
     });
   }
@@ -307,7 +306,7 @@ export function LoginForm({
           </div>
         )}
         {/* Antispam solo sulla creazione dell'account: l'accesso ha già i suoi limiti di tentativi. */}
-        {signup && <Turnstile onToken={setTurnstileToken} resetKey={turnstileReset} />}
+        {signup && <Turnstile {...turnstile.widget} />}
         {!signup && (
           <Link
             href={audience === "business" ? "/accedi/password?per=azienda" : "/accedi/password"}

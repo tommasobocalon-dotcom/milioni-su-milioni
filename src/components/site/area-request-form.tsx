@@ -6,7 +6,7 @@ import { ArrowRight, CircleCheck, X } from "lucide-react";
 import { sendAreaRequest, type AreaRequestField, type AreaRequestResult } from "@/app/(pubblico)/area-request-actions";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
-import { Turnstile } from "./turnstile";
+import { Turnstile, useTurnstile } from "./turnstile";
 
 export type AreaCategory = { id: string; name: string; partnerType: "agency" | "technician" | "artisan" | "b2b" };
 export type AreaPlace = { id: number; name: string; provinceCode: string };
@@ -39,8 +39,7 @@ export function AreaRequestForm({
 }) {
   const [error, setError] = useState<Failure | null>(null);
   const [sent, setSent] = useState(false);
-  const [turnstileToken, setTurnstileToken] = useState("");
-  const [turnstileReset, setTurnstileReset] = useState(0);
+  const turnstile = useTurnstile();
   const [pending, start] = useTransition();
   const agencies = categories.filter((c) => c.partnerType === "agency");
   const pros = categories.filter((c) => c.partnerType !== "agency");
@@ -51,11 +50,11 @@ export function AreaRequestForm({
     const data = new FormData(e.currentTarget);
     const value = (k: AreaRequestField) => String(data.get(k) ?? "");
     start(async () => {
-      const res = await sendAreaRequest({ province: province.code, category: value("category"), place: value("place"), email: value("email") }, turnstileToken);
+      const res = await sendAreaRequest({ province: province.code, category: value("category"), place: value("place"), email: value("email") }, await turnstile.getToken());
       if (res.ok) setSent(true);
       else {
         setError(res);
-        setTurnstileReset((n) => n + 1);
+        turnstile.reset();
       }
     });
   }
@@ -142,7 +141,7 @@ export function AreaRequestForm({
               </Link>
               .
             </p>
-            <Turnstile onToken={setTurnstileToken} resetKey={turnstileReset} />
+            <Turnstile {...turnstile.widget} />
             {error && !error.field && (
               <p role="alert" className="rounded-md border border-error bg-error-soft px-3.5 py-2.5 text-body-s text-error">
                 {error.error}

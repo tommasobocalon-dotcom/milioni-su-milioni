@@ -8,7 +8,7 @@ import type { Audience } from "@/lib/auth/session";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { useQueryParam } from "./login-form";
-import { Turnstile } from "./turnstile";
+import { Turnstile, useTurnstile } from "./turnstile";
 
 /** ?per=azienda: la richiesta parte dall'accesso aziende e la nuova password riporta all'Area Partner. */
 function useAudience(): Audience {
@@ -30,8 +30,7 @@ export function RequestResetForm() {
   const audience = useAudience();
   const [error, setError] = useState<AuthResult | null>(null);
   const [sent, setSent] = useState<{ email: string; devLink?: string } | null>(null);
-  const [turnstileToken, setTurnstileToken] = useState("");
-  const [turnstileReset, setTurnstileReset] = useState(0);
+  const turnstile = useTurnstile();
   const [pending, start] = useTransition();
 
   function submit(e: React.FormEvent<HTMLFormElement>) {
@@ -40,11 +39,11 @@ export function RequestResetForm() {
     // Campo non controllato: quello che si scrive prima che la pagina sia pronta non va perso.
     const email = String(new FormData(e.currentTarget).get("email") ?? "");
     start(async () => {
-      const res = await requestPasswordReset(email, turnstileToken, audience);
+      const res = await requestPasswordReset(email, await turnstile.getToken(), audience);
       if (res.ok) setSent({ email, devLink: res.devLink });
       else {
         setError(res);
-        setTurnstileReset((n) => n + 1);
+        turnstile.reset();
       }
     });
   }
@@ -83,7 +82,7 @@ export function RequestResetForm() {
           aria-describedby={error?.field === "email" ? "email-error" : undefined}
         />
       </Field>
-      <Turnstile onToken={setTurnstileToken} resetKey={turnstileReset} />
+      <Turnstile {...turnstile.widget} />
       {error && !error.field && (
         <p role="alert" className="rounded-md border border-error bg-error-soft px-3.5 py-2.5 text-body-s text-error">
           {error.error}

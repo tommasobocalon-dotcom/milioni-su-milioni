@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 type TurnstileApi = {
   render: (el: HTMLElement, opts: Record<string, unknown>) => string;
@@ -79,4 +79,32 @@ export function Turnstile({ onToken, resetKey = 0 }: { onToken: (token: string) 
 
   if (!SITE_KEY) return null;
   return <div ref={box} className="min-h-0 empty:hidden" />;
+}
+
+/**
+ * Stato del controllo per un modulo: `<Turnstile {...turnstile.widget} />`, all'invio `await turnstile.getToken()`,
+ * dopo un errore `turnstile.reset()`. Il controllo impiega qualche secondo (4 su un computer, di più sul telefono):
+ * chi invia prima non deve ricevere "non siamo riusciti a verificare", quindi `getToken` aspetta il token.
+ */
+export function useTurnstile() {
+  const token = useRef("");
+  const waiting = useRef<((t: string) => void)[]>([]);
+  const [resetKey, setResetKey] = useState(0);
+  const onToken = useCallback((t: string) => {
+    token.current = t;
+    if (t) for (const done of waiting.current.splice(0)) done(t);
+  }, []);
+  // ponytail: dopo 15 secondi si invia comunque (script bloccato o verifica da cliccare): il server dà l'errore.
+  const getToken = useCallback(() => {
+    if (!SITE_KEY || token.current) return Promise.resolve(token.current);
+    return new Promise<string>((resolve) => {
+      waiting.current.push(resolve);
+      setTimeout(() => resolve(token.current), 15_000);
+    });
+  }, []);
+  const reset = useCallback(() => {
+    token.current = "";
+    setResetKey((n) => n + 1);
+  }, []);
+  return { getToken, reset, widget: { onToken, resetKey } };
 }

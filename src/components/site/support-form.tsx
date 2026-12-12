@@ -6,7 +6,7 @@ import { sendSupportRequest, type SupportField, type SupportResult } from "@/app
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { TICKET_TOPICS } from "@/lib/domain/support";
-import { Turnstile } from "./turnstile";
+import { Turnstile, useTurnstile } from "./turnstile";
 
 type Failure = Extract<SupportResult, { ok: false }>;
 
@@ -14,8 +14,7 @@ type Failure = Extract<SupportResult, { ok: false }>;
 export function SupportForm({ user }: { user: { name: string; email: string } | null }) {
   const [error, setError] = useState<Failure | null>(null);
   const [sent, setSent] = useState<{ number: number; email: string } | null>(null);
-  const [turnstileToken, setTurnstileToken] = useState("");
-  const [turnstileReset, setTurnstileReset] = useState(0);
+  const turnstile = useTurnstile();
   const [pending, start] = useTransition();
 
   function submit(e: React.FormEvent<HTMLFormElement>) {
@@ -24,11 +23,11 @@ export function SupportForm({ user }: { user: { name: string; email: string } | 
     const data = new FormData(e.currentTarget);
     const input = Object.fromEntries(["name", "email", "topic", "subject", "message"].map((k) => [k, String(data.get(k) ?? "")])) as Record<SupportField, string>;
     start(async () => {
-      const res = await sendSupportRequest(input, turnstileToken);
+      const res = await sendSupportRequest(input, await turnstile.getToken());
       if (res.ok) setSent({ number: res.number, email: res.email });
       else {
         setError(res);
-        setTurnstileReset((n) => n + 1);
+        turnstile.reset();
       }
     });
   }
@@ -79,7 +78,7 @@ export function SupportForm({ user }: { user: { name: string; email: string } | 
         <Textarea id="message" name="message" required rows={6} {...aria("message")} />
       </Field>
       <p className="text-caption text-ink-2">Usiamo questi dati solo per risponderti. Non scrivere password o numeri di carta.</p>
-      <Turnstile onToken={setTurnstileToken} resetKey={turnstileReset} />
+      <Turnstile {...turnstile.widget} />
       {error && !error.field && (
         <p role="alert" className="rounded-md border border-error bg-error-soft px-3.5 py-2.5 text-body-s text-error">
           {error.error}
