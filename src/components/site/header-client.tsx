@@ -140,7 +140,8 @@ export function ExploreMenu({ sections, categories }: { sections: ExploreLink[];
   return (
     <div
       ref={root}
-      className="relative"
+      // Sotto lg (iPad in verticale) a sinistra di Esplora non c'è posto per il pannello: si apre sotto tutta la navbar.
+      className="lg:relative"
       // Il menu si chiude quando il fuoco della tastiera esce (Tab oltre l'ultima voce), altrimenti copre la pagina.
       onBlur={(e) => {
         // Solo quando il fuoco va davvero altrove: con il mouse (relatedTarget vuoto in Safari) ci pensa già onPointer.
@@ -161,7 +162,7 @@ export function ExploreMenu({ sections, categories }: { sections: ExploreLink[];
         id={panelId}
         hidden={!open}
         onClick={(e) => (e.target as HTMLElement).closest("a") && setOpen(false)}
-        className="absolute top-full right-0 mt-2 w-[min(36rem,calc(100vw-2rem))] menu-in rounded-lg bg-surface p-3 shadow-float"
+        className="absolute top-full right-0 mt-2 w-[min(36rem,calc(100vw-2rem))] menu-in max-lg:left-4 max-lg:right-4 max-lg:w-auto rounded-lg bg-surface p-3 shadow-float"
       >
         <div className="grid gap-2 sm:grid-cols-[1fr_1.1fr]">
           <div className="flex flex-col gap-1 rounded-md bg-page p-2">
