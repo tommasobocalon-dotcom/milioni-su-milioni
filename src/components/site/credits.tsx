@@ -1,4 +1,4 @@
-import { ABOUT_PHOTOS, CATEGORY_PHOTOS, HOW_PHOTOS } from "@/lib/data/category-photos";
+import { ABOUT_PHOTOS, CATEGORY_PHOTOS, HOW_PHOTOS, type CategoryPhoto } from "@/lib/data/category-photos";
 
 const ISTAT_CREDIT = {
   title: "Confini delle province del Veneto",
@@ -13,10 +13,9 @@ const ISTAT_CREDIT = {
  * Prima stavano nel footer; dal 20/11/2026 (cliente) stanno in fondo alla pagina Termini.
  */
 export function MediaCredits() {
+  const photos: CategoryPhoto[] = [...Object.values(CATEGORY_PHOTOS), ...Object.values(ABOUT_PHOTOS), ...Object.values(HOW_PHOTOS)];
   const credits = [
-    ...new Map(
-      [...Object.values(CATEGORY_PHOTOS), ...Object.values(ABOUT_PHOTOS), ...Object.values(HOW_PHOTOS)].map((p) => [p.credit.page, p.credit]),
-    ).values(),
+    ...new Map(photos.flatMap((p) => (p.credit ? [[p.credit.page, p.credit] as const] : []))).values(),
     ISTAT_CREDIT,
   ];
   return (

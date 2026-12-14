@@ -5,7 +5,8 @@
 export type CategoryPhoto = {
   src: string;
   alt: string;
-  credit: { title: string; author?: string; license: string; licenseUrl: string; page: string };
+  /** Assente per le foto nostre, che non vanno citate. */
+  credit?: { title: string; author?: string; license: string; licenseUrl: string; page: string };
 };
 
 export const CATEGORY_PHOTOS: Record<string, CategoryPhoto> = {
@@ -48,10 +49,10 @@ export const CATEGORY_PHOTOS: Record<string, CategoryPhoto> = {
 
 /** Foto della pagina Chi siamo, da Pexels (fonti in public/foto/chi-siamo/credits.json), creditate nel footer. */
 export const ABOUT_PHOTOS = {
+  // Foto del team (12/12/2026): nostra, quindi senza credito.
   hero: {
-    src: "/foto/chi-siamo/apertura.jpg",
-    alt: "Agente immobiliare sorridente accanto a una famiglia abbracciata davanti alla porta della nuova casa",
-    credit: { title: "Famiglia con l'agente immobiliare davanti alla nuova casa", author: "MART PRODUCTION", license: "Licenza Pexels", licenseUrl: "https://www.pexels.com/it-it/license/", page: "https://www.pexels.com/it-it/foto/uomo-persone-donne-casa-7415046/" },
+    src: "/foto/chi-siamo/apertura-canale.webp",
+    alt: "Canale tra case storiche affacciate sull'acqua, con un ponticello e il cielo azzurro",
   },
   why: {
     src: "/foto/chi-siamo/perche.jpg",
