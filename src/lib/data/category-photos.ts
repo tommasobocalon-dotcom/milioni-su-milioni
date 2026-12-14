@@ -65,9 +65,9 @@ export const ABOUT_PHOTOS = {
     credit: { title: "Agente immobiliare e giovane coppia con i caschi", author: "Pavel Danilyuk", license: "Licenza Pexels", licenseUrl: "https://www.pexels.com/it-it/license/", page: "https://www.pexels.com/it-it/foto/abito-completo-coppia-persone-7937366/" },
   },
   profile: {
-    src: "/foto/chi-siamo/scheda-impresa.jpg",
-    alt: "Professionista che mostra a un cliente il progetto di una casa sul computer",
-    credit: { title: "Progetto 3D di una casa al computer", author: "Grove Brands", license: "Licenza Pexels", licenseUrl: "https://www.pexels.com/it-it/license/", page: "https://www.pexels.com/it-it/foto/case-edificio-laptop-uomini-15764095/" },
+    src: "/foto/chi-siamo/perche.jpg",
+    alt: "Coppia che esamina la planimetria della casa da ristrutturare",
+    credit: { title: "Coppia che discute di planimetrie", author: "Tima Miroshnichenko", license: "Licenza Pexels", licenseUrl: "https://www.pexels.com/it-it/license/", page: "https://www.pexels.com/it-it/foto/uomo-coppia-donna-costruzione-6474498/" },
   },
   contact: {
     src: "/foto/chi-siamo/primo-contatto.jpg",
