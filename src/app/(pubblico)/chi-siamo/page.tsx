@@ -106,7 +106,7 @@ export default function AboutPage() {
             alt={ABOUT_PHOTOS.why.alt}
             fill
             sizes="(min-width: 1024px) 40vw, 100vw"
-            className="object-cover"
+            className="object-cover object-[50%_55%]"
           />
         </div>
         <div className="flex flex-col gap-4">

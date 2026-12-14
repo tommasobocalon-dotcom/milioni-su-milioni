@@ -54,10 +54,10 @@ export const ABOUT_PHOTOS = {
     src: "/foto/chi-siamo/apertura-finestra.webp",
     alt: "Finestra con persiane verdi scrostate, edera sul muro e vasi di fiori gialli sul davanzale",
   },
+  // Foto del team (12/12/2026): nostra, quindi senza credito.
   why: {
-    src: "/foto/chi-siamo/perche.jpg",
-    alt: "Coppia che esamina la planimetria della casa da ristrutturare",
-    credit: { title: "Coppia che discute di planimetrie", author: "Tima Miroshnichenko", license: "Licenza Pexels", licenseUrl: "https://www.pexels.com/it-it/license/", page: "https://www.pexels.com/it-it/foto/uomo-coppia-donna-costruzione-6474498/" },
+    src: "/foto/chi-siamo/perche-portici.webp",
+    alt: "Via del centro storico di Treviso con portici e selciato, persone a passeggio davanti ai negozi",
   },
   businesses: {
     src: "/foto/chi-siamo/imprese-territorio.jpg",
