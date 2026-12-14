@@ -51,8 +51,8 @@ export const CATEGORY_PHOTOS: Record<string, CategoryPhoto> = {
 export const ABOUT_PHOTOS = {
   // Foto del team (12/12/2026): nostra, quindi senza credito.
   hero: {
-    src: "/foto/chi-siamo/apertura-portici.webp",
-    alt: "Via del centro storico con portici e selciato, persone a passeggio davanti ai negozi",
+    src: "/foto/chi-siamo/apertura-finestra.webp",
+    alt: "Finestra con persiane verdi scrostate, edera sul muro e vasi di fiori gialli sul davanzale",
   },
   why: {
     src: "/foto/chi-siamo/perche.jpg",
