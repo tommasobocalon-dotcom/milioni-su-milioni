@@ -82,9 +82,9 @@ const COMMITMENTS: { icon: LucideIcon; title: string; body: ReactNode }[] = [
 export default function AboutPage() {
   return (
     <>
-      {/* Apertura: testo a sinistra, il Veneto a destra (sul telefono la foto va sotto). */}
+      {/* Apertura: testo a sinistra, il Veneto a destra (sul telefono la foto va sotto; affiancate già sul tablet in verticale, altrimenti la foto a tutta larghezza è troppo grande). */}
       <section className="bg-brand text-on-brand">
-        <div className="container-page grid items-center gap-10 py-12 md:py-16 lg:grid-cols-2">
+        <div className="container-page grid items-center gap-10 py-12 md:grid-cols-2 md:gap-8 md:py-16 lg:gap-10">
           <div className="flex flex-col gap-6">
             <h1 className="font-display text-h1 md:text-display-xl">Chi siamo</h1>
             <p className="text-body-l text-on-brand-muted">
@@ -94,18 +94,19 @@ export default function AboutPage() {
             </p>
           </div>
           <div className="relative aspect-[4/3] overflow-hidden rounded-lg">
-            <Image src={ABOUT_PHOTOS.hero.src} alt={ABOUT_PHOTOS.hero.alt} fill priority sizes="(min-width: 1024px) 45vw, 100vw" className="object-cover object-[50%_65%]" />
+            <Image src={ABOUT_PHOTOS.hero.src} alt={ABOUT_PHOTOS.hero.alt} fill priority sizes="(min-width: 768px) 45vw, 100vw" className="object-cover object-[50%_65%]" />
           </div>
         </div>
       </section>
 
-      <section aria-labelledby="perche" className="container-page grid items-center gap-10 py-16 md:py-20 lg:grid-cols-[5fr_7fr]">
-        <div className="relative aspect-[4/3] overflow-hidden rounded-lg">
+      <section aria-labelledby="perche" className="container-page grid items-center gap-10 py-16 md:grid-cols-[5fr_7fr] md:gap-8 md:py-20 lg:gap-10">
+        {/* Sul tablet in verticale la colonna è stretta: foto verticale, alta quanto il testo accanto. */}
+        <div className="relative aspect-[4/3] overflow-hidden rounded-lg md:max-lg:aspect-[4/5]">
           <Image
             src={ABOUT_PHOTOS.why.src}
             alt={ABOUT_PHOTOS.why.alt}
             fill
-            sizes="(min-width: 1024px) 40vw, 100vw"
+            sizes="(min-width: 768px) 40vw, 100vw"
             className="object-cover object-[50%_55%]"
           />
         </div>
