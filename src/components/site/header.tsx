@@ -40,7 +40,7 @@ export async function SiteHeader() {
           </Link>
           <Link
             href="/accedi/azienda"
-            className="ml-4 inline-flex h-[42px] items-center rounded-full bg-subtle px-5 text-body-s font-bold text-primary transition-[background-color,transform] duration-150 hover:bg-brand-soft active:scale-[0.97]"
+            className="ml-2 inline-flex h-[42px] items-center rounded-full px-5 text-body-s font-bold text-ink transition-colors hover:bg-subtle"
           >
             Area aziende
           </Link>
@@ -67,7 +67,7 @@ export async function SiteHeader() {
               </Link>
               <Link
                 href="/accedi/azienda"
-                className="inline-flex h-11 items-center justify-center rounded-full bg-subtle text-body font-semibold text-primary hover:bg-brand-soft"
+                className="inline-flex h-11 items-center justify-center rounded-full text-body font-semibold text-primary hover:bg-subtle"
               >
                 Area aziende
               </Link>
