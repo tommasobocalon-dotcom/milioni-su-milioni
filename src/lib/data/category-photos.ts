@@ -69,10 +69,10 @@ export const ABOUT_PHOTOS = {
     alt: "Coppia che esamina la planimetria della casa da ristrutturare",
     credit: { title: "Coppia che discute di planimetrie", author: "Tima Miroshnichenko", license: "Licenza Pexels", licenseUrl: "https://www.pexels.com/it-it/license/", page: "https://www.pexels.com/it-it/foto/uomo-coppia-donna-costruzione-6474498/" },
   },
+  // Foto fornita dal team (14/12/2026), senza credito.
   contact: {
-    src: "/foto/chi-siamo/primo-contatto.jpg",
-    alt: "Donna al telefono nella cucina di casa, davanti al computer",
-    credit: { title: "Donna che lavora da remoto nella cucina di casa", author: "Vitaly Gariev", license: "Licenza Pexels", licenseUrl: "https://www.pexels.com/it-it/license/", page: "https://www.pexels.com/it-it/foto/donna-che-lavora-da-remoto-nella-cucina-di-casa-36697452/" },
+    src: "/foto/chi-siamo/primo-contatto-incontro.webp",
+    alt: "Professionista e cliente seduti a un tavolino di un bar che parlano davanti a un caffè",
   },
 } satisfies Record<string, CategoryPhoto>;
 
