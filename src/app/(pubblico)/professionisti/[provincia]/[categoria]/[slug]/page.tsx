@@ -38,7 +38,7 @@ async function Profile({ provincia, categoria, slug }: { provincia: string; cate
   if (p.provinceSlug !== provincia || p.categorySlug !== categoria) permanentRedirect(p.href);
   return (
     <>
-      {preview && <ProfilePreviewNotice />}
+      {preview && <ProfilePreviewNotice suspended={p.accountStatus === "suspended"} />}
       <ProfileView p={p} />
       {!preview && <TrackEvent partnerId={p.id} type="view" />}
     </>

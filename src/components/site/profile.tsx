@@ -23,14 +23,25 @@ import { cn } from "@/lib/utils";
 import { videoEmbedUrl } from "@/lib/domain/extras";
 import { contractBadge, isMonthlyContract } from "@/lib/domain/property-contract";
 
-/** Sopra la scheda non ancora online, vista da chi gestisce l'azienda. */
-export function ProfilePreviewNotice() {
+/** Sopra la scheda non online, vista da chi gestisce l'azienda: in attivazione o sospesa (gratuito finito, pagamento non riuscito, team). */
+export function ProfilePreviewNotice({ suspended }: { suspended: boolean }) {
   return (
     <p role="status" className="bg-info-soft px-4 py-3 text-center text-body-s">
-      <strong>Anteprima:</strong> la tua scheda non è ancora visibile ai clienti. Va online dopo la verifica del team e con il piano attivo.{" "}
-      <Link href="/area-partner" className="font-semibold text-primary underline">
-        Torna all&apos;Area Partner
-      </Link>
+      {suspended ? (
+        <>
+          <strong>Anteprima:</strong> la tua scheda è sospesa e i clienti non la vedono. In Abbonamento trovi il motivo e come tornare online.{" "}
+          <Link href="/area-partner/abbonamento" className="font-semibold text-primary underline">
+            Vai all&apos;abbonamento
+          </Link>
+        </>
+      ) : (
+        <>
+          <strong>Anteprima:</strong> la tua scheda non è ancora visibile ai clienti. Va online dopo la verifica del team e con il piano attivo.{" "}
+          <Link href="/area-partner" className="font-semibold text-primary underline">
+            Torna all&apos;Area Partner
+          </Link>
+        </>
+      )}
     </p>
   );
 }
