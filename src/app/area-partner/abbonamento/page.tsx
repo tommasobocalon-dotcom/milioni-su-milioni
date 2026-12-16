@@ -212,6 +212,10 @@ async function Subscription({
             <div className="flex flex-col gap-2">
               <p className="text-h3 font-semibold">Hai ricevuto le {FREE_LEADS} richieste gratuite</p>
               <p className="text-body">
+                <strong>Potresti aver perso richieste di nuovi clienti.</strong> Da quando la scheda è nascosta, chi cerca nella tua zona
+                trova solo le altre aziende e le richieste vanno a loro.
+              </p>
+              <p className="text-body">
                 La tua scheda non compare più nei risultati e l&apos;Area Partner è bloccata. Scegli uno dei piani qui sotto: torni online
                 appena il pagamento va a buon fine, con le promo del lancio.
               </p>
