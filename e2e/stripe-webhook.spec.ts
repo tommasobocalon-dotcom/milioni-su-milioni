@@ -28,6 +28,23 @@ test("il webhook rifiuta un evento senza firma valida", async ({ request }) => {
   expect(res.status()).toBe(400);
 });
 
+test("evento di un'azienda che non esiste in questo database: ignorato, senza errore né nuovi tentativi di Stripe", async ({ request }) => {
+  // La sandbox Stripe è condivisa tra sito di prova, sviluppo e test (17/12/2026): prima il webhook rispondeva 500,
+  // Stripe riprovava per giorni e ogni tentativo mandava un allarme al team.
+  const missing = "00000000-0000-4000-8000-000000000000";
+  const sessionId = `cs_test_e2e_altrove_${Date.now()}`;
+  const event = {
+    id: `evt_altrove_${sessionId}`,
+    object: "event",
+    type: "checkout.session.completed",
+    data: { object: { id: sessionId, object: "checkout.session", mode: "payment", payment_status: "paid", subscription: null, metadata: { kind: "home_sponsor", partnerId: missing, packageCode: "home-7" } } },
+  };
+  const res = await request.post("/api/stripe/webhook", signed(event));
+  test.skip(res.status() === 503, NO_SECRET);
+  expect(res.status()).toBe(200);
+  expect(await homeSponsors(missing)).toBe(0);
+});
+
 test("pacchetto Logo in Home pagato: applicato una sola volta anche se Stripe ripete l'evento", async ({ request }) => {
   const [{ id: partnerId }] = await sql<{ id: string }[]>`select id from partners where slug = 'rossi-impianti'`;
   const sessionId = `cs_test_e2e_${Date.now()}`;

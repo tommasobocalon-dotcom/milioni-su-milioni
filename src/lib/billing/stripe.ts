@@ -483,12 +483,13 @@ async function syncSubscription(subscriptionId: string, partnerId: string | unde
     partnerId = sub.metadata.partnerId;
     customerId = idOf(sub.customer);
   }
+  if (partnerId) partnerId = await partnerHere(partnerId);
   if (!partnerId && customerId) {
     const [partner] = await db.select({ id: partners.id }).from(partners).where(eq(partners.stripeCustomerId, customerId));
     partnerId = partner?.id;
   }
   if (!partnerId) {
-    console.error("[stripe] abbonamento senza partner:", subscriptionId);
+    console.error("[stripe] abbonamento senza partner in questo database:", subscriptionId);
     return null;
   }
   const id = partnerId;
@@ -574,6 +575,19 @@ const packagePrefix = (paymentId: string) => `package:${paymentId}:`;
 const packageRevokedKey = (paymentId: string) => `package-revoked:${paymentId}`;
 
 /** Checkout concluso: abbonamento allineato o pacchetto pagato applicato (una volta sola). */
+/**
+ * L'id dell'azienda se esiste in questo database. La sandbox Stripe è condivisa tra sito di prova, sviluppo e test: un
+ * evento di un'azienda che qui non c'è si ignora con una riga nel log, invece di rispondere 500 a Stripe, che lo
+ * riproverebbe per giorni con un allarme al team ogni volta (17/12/2026).
+ */
+async function partnerHere(partnerId: string | null | undefined): Promise<string | undefined> {
+  if (!partnerId) return undefined;
+  const valid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(partnerId);
+  const [row] = valid ? await db.select({ id: partners.id }).from(partners).where(eq(partners.id, partnerId)) : [];
+  if (!row) console.warn(`[stripe] evento di un'azienda che non c'è in questo database, ignorato: ${partnerId}`);
+  return row ? partnerId : undefined;
+}
+
 async function applyCheckoutSession(session: Stripe.Checkout.Session): Promise<void> {
   const subscriptionId = idOf(session.subscription);
   if (subscriptionId) {
@@ -583,7 +597,7 @@ async function applyCheckoutSession(session: Stripe.Checkout.Session): Promise<v
   const boost = searchBoostFromCheckout(session);
   const extension = areaExtensionFromCheckout(session);
   const sponsor = homeSponsorFromCheckout(session);
-  const partnerId = (boost ?? extension ?? sponsor)?.partnerId;
+  const partnerId = await partnerHere((boost ?? extension ?? sponsor)?.partnerId);
   if (!partnerId) return;
   const paymentId = idOf(session.payment_intent);
   await db.transaction(async (tx) => {
@@ -615,7 +629,7 @@ async function revokePackage(paymentId: string | null): Promise<void> {
   if (!paymentId) return;
   const { metadata } = await stripe().paymentIntents.retrieve(paymentId);
   const { partnerId, kind } = metadata;
-  if (!partnerId || (kind !== "home_sponsor" && kind !== "search_boost" && kind !== "area_extension")) return;
+  if (!partnerId || (kind !== "home_sponsor" && kind !== "search_boost" && kind !== "area_extension") || !(await partnerHere(partnerId))) return;
   await db.transaction(async (tx) => {
     await lockBillingPartner(tx, partnerId);
     // Vale anche se lo storno arriva prima del webhook del Checkout o del ritorno dell'azienda.
