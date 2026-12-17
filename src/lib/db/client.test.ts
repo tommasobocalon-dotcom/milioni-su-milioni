@@ -43,6 +43,15 @@ describe.skipIf(!UP)("client del database su Vercel", () => {
     await Promise.all(held);
   });
 
+  it("dopo la query tiene viva l'istanza finché la connessione inattiva non si chiude", async () => {
+    const before = held.length;
+    await client.db.select({ id: schema.provinces.id }).from(schema.provinces).limit(1);
+    const hold = held[before];
+    const early = await Promise.race([hold.then(() => "liberata"), new Promise((r) => setTimeout(() => r("ancora viva"), 300))]);
+    expect(early).toBe("ancora viva");
+    await hold;
+  });
+
   it("tiene viva l'istanza per tutta la transazione", async () => {
     const before = held.length;
     const count = await client.db.transaction(async (tx) => (await tx.select({ id: schema.provinces.id }).from(schema.provinces)).length);

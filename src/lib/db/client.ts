@@ -6,6 +6,7 @@ import * as schema from "./schema";
 import { databaseSsl, databaseUrl } from "./url";
 
 const url = databaseUrl();
+const IDLE_SECONDS = 2;
 
 // In sviluppo il modulo viene ricaricato a ogni modifica: riusa la stessa connessione.
 const globalForDb = globalThis as unknown as { sql?: postgres.Sql };
@@ -21,7 +22,9 @@ const sql =
     prepare: false,
     // Su Vercel le funzioni inattive vengono congelate e il pooler chiude le connessioni: senza questi limiti una
     // connessione già chiusa veniva riusata e la richiesta restava appesa fino al timeout di 300 s (9/11/2026).
-    idle_timeout: 5,
+    // keepAlive qui sotto tiene viva l'istanza finché questo tempo scade, così le connessioni inattive si chiudono prima
+    // del congelamento.
+    idle_timeout: IDLE_SECONDS,
     max_lifetime: 60 * 5,
     connect_timeout: 10,
     onnotice: () => {},
@@ -29,9 +32,15 @@ const sql =
 
 if (process.env.NODE_ENV !== "production") globalForDb.sql = sql;
 
-/** Su Vercel tiene viva l'istanza finché la query o la transazione non finisce; fuori da Vercel non fa nulla. */
+/**
+ * Su Vercel tiene viva l'istanza finché la query o la transazione non finisce e poi finché la connessione, rimasta
+ * inattiva, non viene chiusa da idle_timeout (come attachDatabasePool di @vercel/functions, che però vuole
+ * postgres.js 4). Così al risveglio non resta nel pool una connessione già chiusa dal pooler: la rigenerazione della
+ * Home la riusava e la query non rispondeva più (Sentry GECO-F, 17/12/2026). Fuori da Vercel non fa nulla.
+ */
 function keepAlive<T>(work: PromiseLike<T>): PromiseLike<T> {
-  waitUntil(Promise.resolve(work).then(() => {}, () => {}));
+  const idle = () => new Promise<void>((resolve) => setTimeout(resolve, IDLE_SECONDS * 1000 + 200));
+  waitUntil(Promise.resolve(work).then(idle, idle));
   return work;
 }
 
