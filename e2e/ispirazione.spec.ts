@@ -31,7 +31,7 @@ async function fillPortfolio(slug: Slug, count: number) {
     await sql`
       insert into portfolio_items (partner_id, kind, title, description, image_url, photos, sort_order)
       values (${ids[slug]}, 'work', ${`Lavoro di prova ${i + 1}`}, 'Progetto già in bacheca per il test dei limiti.',
-              '/foto/categorie/idraulici.webp', ${["/foto/categorie/idraulici.webp", "/foto/categorie/ristrutturazioni.jpg"]}::text[], ${100 + i})`;
+              '/foto/categorie/idraulici.webp', ${sql.array(["/foto/categorie/idraulici.webp", "/foto/categorie/ristrutturazioni.jpg"])}, ${100 + i})`;
   }
 }
 
