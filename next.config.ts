@@ -69,7 +69,10 @@ const nextConfig: NextConfig = {
   // "localhost": APP_URL=http://sito.localhost:3000 e ADMIN_URL=http://admin.localhost:3000.
   allowedDevOrigins: ["sito.localhost", "admin.localhost"],
   cacheComponents: true,
-  partialPrefetching: true,
+  // Partial Prefetching spento (17/12/2026): dopo un updateTag("catalog") il prefetch della Home dalle altre pagine
+  // faceva rigenerare "/" su Vercel e la cache di getOpenProvinceCodes restava in attesa 54 s, poi "Qualcosa non ha
+  // funzionato" a chi era sul sito (Sentry GECO-8 / GECO-7, visto nei log di Vercel). Nessuna pagina ne dipende.
+  partialPrefetching: false,
   // Foto profilo fino a 2 MB più il margine del multipart.
   // 8 foto di un progetto, ridotte nel browser (PortfolioForm): stanno sotto il limite di 4,5 MB delle richieste su Vercel.
   experimental: { serverActions: { bodySizeLimit: "4mb" } },
