@@ -26,7 +26,7 @@ export async function listCategoryPlacePaths(): Promise<{ categorySlug: string; 
   "use cache";
   cacheLife("hours");
   cacheTag("catalog");
-  return db.execute<{ categorySlug: string; municipalitySlug: string }>(sql`
+  const { rows } = await db.execute<{ categorySlug: string; municipalitySlug: string }>(sql`
     with covered as (
       select p.category_id, sa.municipality_id as municipality_id
         from ${partners} p join ${serviceAreas} sa on sa.partner_id = p.id
@@ -50,6 +50,7 @@ export async function listCategoryPlacePaths(): Promise<{ categorySlug: string; 
       -- Solo nelle province attive (gestionale → Zone): nelle altre la pagina mostrerebbe "Zona non ancora attiva".
       where pr.is_open
       order by 1, 2`);
+  return rows;
 }
 
 /** Lavori e immobili pubblici di Ispirazione (/ispirazione/[id]), con la data di pubblicazione per la sitemap. */

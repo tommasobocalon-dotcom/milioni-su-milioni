@@ -81,7 +81,7 @@ export async function sendFollowUps(now = new Date()): Promise<number> {
 /** "Non scrivermi più": l'email della richiesta non riceve più l'email "Com'è andata?". false se il codice non vale. */
 export async function optOutFollowUps(token: string): Promise<boolean> {
   if (!isFollowUpToken(token)) return false;
-  const rows = await db.execute<{ email: string }>(sql`
+  const { rows } = await db.execute<{ email: string }>(sql`
     insert into ${followUpOptOuts} (email)
     select ${leads.clientEmail} from ${leads} where ${leads.followUpToken} = ${token} and ${leads.clientEmail} <> ''
     on conflict do nothing

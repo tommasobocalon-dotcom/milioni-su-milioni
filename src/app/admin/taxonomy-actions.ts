@@ -74,7 +74,7 @@ export async function deleteCategoryAction(id: string): Promise<FormState> {
   const problem = await db.transaction(async (tx) => {
     const [row] = await tx.select({ name: categories.name }).from(categories).where(eq(categories.id, id)).for("update");
     if (!row) return "Categoria non trovata";
-    const [{ n }] = await tx.execute<{ n: number }>(
+    const { rows: [{ n }] } = await tx.execute<{ n: number }>(
       sql`select (select count(*) from ${partners} where category_id = ${id})
         + (select count(*) from ${leads} where category_id = ${id})
         + (select count(*) from ${areaRequests} where category_id = ${id})
@@ -123,7 +123,7 @@ export async function deleteServiceAction(serviceId: string): Promise<FormState>
   const result = await db.transaction(async (tx) => {
     const [row] = await tx.select({ categoryId: services.categoryId, name: services.name }).from(services).where(eq(services.id, serviceId)).for("update");
     if (!row) return { error: "Servizio non trovato" };
-    const [{ n }] = await tx.execute<{ n: number }>(
+    const { rows: [{ n }] } = await tx.execute<{ n: number }>(
       sql`select (select count(*) from ${partnerServices} where service_id = ${serviceId}) + (select count(*) from ${leads} where service_id = ${serviceId}) as n`,
     );
     if (Number(n) > 0) return { error: "È nel listino di qualche azienda o in qualche richiesta: non si può eliminare" };

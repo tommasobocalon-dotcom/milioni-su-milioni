@@ -144,7 +144,7 @@ export async function getAdminOverview(now: Date) {
       .orderBy(desc(partners.createdAt))
       .limit(3),
   ]);
-  const c = counters[0];
+  const c = counters.rows[0];
   return {
     partnersBy: {
       active: c.active,
@@ -622,7 +622,7 @@ export async function listSponsorshipsAdmin(
     : ended
       ? sql`ends_at <= ${t} and ends_at > ${new Date(now.getTime() - 90 * DAY).toISOString()}`
       : sql`ends_at > ${t}`;
-  const rows = await db.execute<{
+  const { rows } = await db.execute<{
     id: string;
     kind: SponsorshipKind;
     partner_id: string;

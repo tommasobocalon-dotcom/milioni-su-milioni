@@ -57,7 +57,7 @@ export async function applyRetention(now = new Date()) {
   await db.delete(sessions).where(lt(sessions.expiresAt, now));
   // Sessioni di Supabase Auth oltre i 30 giorni: il cookie dell'area dura 30 giorni dall'accesso, poi non servono più.
   // (Il server di prova di Kali non ha lo schema auth.)
-  const [{ hasAuth }] = await db.execute<{ hasAuth: boolean }>(sql`select to_regclass('auth.sessions') is not null as "hasAuth"`);
+  const { rows: [{ hasAuth }] } = await db.execute<{ hasAuth: boolean }>(sql`select to_regclass('auth.sessions') is not null as "hasAuth"`);
   if (hasAuth) await db.execute(sql`delete from auth.sessions where created_at < ${now.toISOString()}::timestamptz - interval '30 days'`);
   await db.delete(otpCodes).where(lt(otpCodes.expiresAt, twoDaysAgo));
   await db.delete(authTokens).where(lt(authTokens.expiresAt, twoDaysAgo));

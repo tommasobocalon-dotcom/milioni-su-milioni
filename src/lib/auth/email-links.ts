@@ -47,7 +47,7 @@ export async function linkWithinHourlyLimit(userId: string, purpose: keyof typeo
  * lo consuma). Legge il token che Supabase tiene in auth.one_time_tokens: vale un'ora (otp_expiry).
  */
 export async function recoveryTokenValid(tokenHash: string): Promise<boolean> {
-  const rows = await db.execute(
+  const { rows } = await db.execute(
     sql`select 1 from auth.one_time_tokens where token_hash = ${tokenHash} and token_type = 'recovery_token' and created_at > (now() at time zone 'utc') - interval '1 hour'`,
   );
   return rows.length > 0;

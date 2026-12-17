@@ -122,7 +122,7 @@ export async function signUp(
   // Un utente di Supabase con questa email ma senza la nostra riga in users non è nato dal sito: qualcuno può averlo
   // creato direttamente su Supabase (la chiave pubblica è nel browser) con una password sua, che la registrazione
   // lascerebbe valida. Si cancella e si ricrea con la password di chi si registra adesso.
-  const orphans = await db.execute<{ id: string }>(sql`select id from auth.users where lower(email) = ${email}`);
+  const { rows: orphans } = await db.execute<{ id: string }>(sql`select id from auth.users where lower(email) = ${email}`);
   for (const { id } of orphans) {
     const { error: removeError } = await admin.auth.admin.deleteUser(id);
     if (removeError) {

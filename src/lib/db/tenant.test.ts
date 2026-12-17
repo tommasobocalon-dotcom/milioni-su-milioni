@@ -79,7 +79,9 @@ describe.skipIf(!UP)("asPartner: isolamento tra aziende nel database", () => {
     const { db } = await import("./client");
     const { sql } = await import("drizzle-orm");
     await tenant.asPartner(a, async () => null);
-    const [row] = await db.execute<{ role: string }>(sql`select current_user as role`);
+    const {
+      rows: [row],
+    } = await db.execute<{ role: string }>(sql`select current_user as role`);
     expect(row.role).toBe("postgres");
   });
 });
