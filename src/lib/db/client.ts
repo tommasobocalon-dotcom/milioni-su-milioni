@@ -20,6 +20,10 @@ const sql =
     ssl: databaseSsl(url),
     // Il pooler di Supabase in modalità transaction non supporta i prepared statement.
     prepare: false,
+    // Niente query su pg_type a ogni connessione nuova: la prima query vera aspettava dietro di lei e nella
+    // rigenerazione della Home non tornava più (log "[db] query in attesa", Sentry GECO-8 / GECO-F, 17/12/2026; il 16/12
+    // la stessa query era andata in statement timeout, GECO-C). Gli array delle colonne li legge e scrive Drizzle.
+    fetch_types: false,
     // Su Vercel le funzioni inattive vengono congelate e il pooler chiude le connessioni: senza questi limiti una
     // connessione già chiusa veniva riusata e la richiesta restava appesa fino al timeout di 300 s (9/11/2026).
     // keepAlive qui sotto tiene viva l'istanza finché questo tempo scade, così le connessioni inattive si chiudono prima

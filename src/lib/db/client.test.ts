@@ -59,6 +59,11 @@ describe.skipIf(!UP)("client del database su Vercel", () => {
     expect(held.length).toBeGreaterThan(before);
   });
 
+  it("senza fetch_types gli array delle colonne tornano come array", async () => {
+    const [row] = await client.db.select({ aliases: schema.municipalities.aliases }).from(schema.municipalities).limit(1);
+    expect(Array.isArray(row.aliases)).toBe(true);
+  });
+
   it("un errore della query arriva a chi l'ha chiesta", async () => {
     await expect(client.db.execute("select * from tabella_che_non_esiste")).rejects.toThrow();
   });
