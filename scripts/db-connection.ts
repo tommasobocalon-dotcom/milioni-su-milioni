@@ -12,7 +12,7 @@ export function connect() {
   // Stesso TLS dell'app (databaseSsl): con l'SSL obbligatorio su Supabase e DATABASE_CA_CERT le migrazioni del deploy
   // controllano il certificato per prime, e se è sbagliato il deploy si ferma invece di pubblicare un sito senza database.
   const url = databaseUrl();
-  const sql = postgres(url, { max: 1, prepare: false, onnotice: () => {}, ssl: databaseSsl(url) });
+  const sql = postgres(url, { max: 1, infer: true, prepare: false, onnotice: () => {}, ssl: databaseSsl(url) });
   return { sql, db: drizzle(sql, { schema }) };
 }
 
