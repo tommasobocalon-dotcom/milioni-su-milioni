@@ -38,9 +38,16 @@ if (process.env.NODE_ENV !== "production") globalForDb.sql = sql;
  * postgres.js 4). Così al risveglio non resta nel pool una connessione già chiusa dal pooler: la rigenerazione della
  * Home la riusava e la query non rispondeva più (Sentry GECO-F, 17/12/2026). Fuori da Vercel non fa nulla.
  */
-function keepAlive<T>(work: PromiseLike<T>): PromiseLike<T> {
-  const idle = () => new Promise<void>((resolve) => setTimeout(resolve, IDLE_SECONDS * 1000 + 200));
-  waitUntil(Promise.resolve(work).then(idle, idle));
+function keepAlive<T>(work: PromiseLike<T>, label: string): PromiseLike<T> {
+  const started = Date.now();
+  // Diagnosi di GECO-F: una query che non torna in 5 s finisce nei log di Vercel con l'inizio dell'SQL (mai i parametri).
+  const slow = setTimeout(() => console.warn(`[db] query in attesa da 5 s: ${label}`), 5000);
+  const done = () => {
+    clearTimeout(slow);
+    if (Date.now() - started > 5000) console.warn(`[db] query tornata dopo ${Date.now() - started} ms: ${label}`);
+    return new Promise<void>((resolve) => setTimeout(resolve, IDLE_SECONDS * 1000 + 200));
+  };
+  waitUntil(Promise.resolve(work).then(done, done));
   return work;
 }
 
@@ -55,12 +62,13 @@ function keepAlive<T>(work: PromiseLike<T>): PromiseLike<T> {
 const tracked = new Proxy(sql, {
   get(target, prop, receiver) {
     const value = Reflect.get(target, prop, receiver);
-    if (prop === "begin") return (...args: Parameters<typeof target.begin>) => keepAlive(target.begin(...args));
+    if (prop === "begin") return (...args: Parameters<typeof target.begin>) => keepAlive(target.begin(...args), "transazione");
     if (prop === "unsafe") {
       return (...args: Parameters<typeof target.unsafe>) => {
         const query = target.unsafe(...args);
         const then = query.then.bind(query);
-        query.then = ((ok, ko) => keepAlive(then(ok, ko))) as typeof query.then;
+        const label = String(args[0]).replace(/\s+/g, " ").slice(0, 90);
+        query.then = ((ok, ko) => keepAlive(then(ok, ko), label)) as typeof query.then;
         return query;
       };
     }
