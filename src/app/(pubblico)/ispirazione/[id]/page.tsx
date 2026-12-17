@@ -41,7 +41,7 @@ async function Work({ id }: { id: string }) {
         <ArrowLeft className="size-4" aria-hidden /> Torna a Ispirazione
       </Link>
 
-      <ProjectGallery photos={item.photos} title={item.title} />
+      <ProjectGallery photos={item.photos} title={item.title} focus={item.photoFocus} video={item.video} />
 
       <div className="grid gap-8 lg:grid-cols-[1fr_22rem] lg:gap-12">
         <article className="flex flex-col gap-4">

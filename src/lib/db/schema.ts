@@ -402,6 +402,11 @@ export const portfolioItems = pgTable(
     imageUrl: text("image_url"),
     /** Foto del progetto, da 2 a 8 per i nuovi (12/11/2026); i vecchi ne hanno al massimo una. */
     photos: text("photos").array().notNull().default([]),
+    /**
+     * Punto da tenere al centro nei riquadri che tagliano la foto, uno per foto nello stesso ordine di `photos`, come
+     * `object-position` ("50% 30%"); scelto dall'azienda col clic sull'anteprima (17/12/2026). Vuoto = centro.
+     */
+    photoFocus: text("photo_focus").array().notNull().default([]),
     hasBeforeAfter: boolean("has_before_after").notNull().default(false),
     /** Link YouTube o Vimeo, solo piano Premium (documento del 4/11/2026). */
     videoUrl: text("video_url"),

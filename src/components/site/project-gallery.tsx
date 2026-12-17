@@ -1,18 +1,20 @@
 "use client";
 
 import Image from "next/image";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Play } from "lucide-react";
 import { useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
 /**
  * Galleria della pagina di un lavoro: foto grande che si scorre di lato (scroll-snap, anche col dito o con le frecce
- * della tastiera dopo il Tab), frecce, contatore "2 / 8" e miniature sotto.
+ * della tastiera dopo il Tab), frecce, contatore "2 / 8" e miniature sotto. La foto grande è sempre intera, mai tagliata
+ * (17/12/2026); le miniature sono tagliate attorno al punto scelto dall'azienda (`focus`). `video` è l'ultima scheda.
  */
-export function ProjectGallery({ photos, title }: { photos: string[]; title: string }) {
+export function ProjectGallery({ photos, title, focus = [], video }: { photos: string[]; title: string; focus?: string[]; video?: string | null }) {
   const strip = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
-  const many = photos.length > 1;
+  const count = photos.length + (video ? 1 : 0);
+  const many = count > 1;
 
   function go(i: number) {
     const el = strip.current;
@@ -28,7 +30,7 @@ export function ProjectGallery({ photos, title }: { photos: string[]; title: str
           ref={strip}
           role="region"
           tabIndex={0}
-          aria-label={`${title}: ${photos.length} foto${many ? ", scorri di lato" : ""}`}
+          aria-label={`${title}: ${photos.length} foto${video ? " e un video" : ""}${many ? ", scorri di lato" : ""}`}
           onScroll={(e) => setIndex(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}
           className="absolute inset-0 flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-primary"
         >
@@ -40,17 +42,29 @@ export function ProjectGallery({ photos, title }: { photos: string[]; title: str
                 fill
                 priority={i === 0}
                 sizes="(min-width: 1280px) 1200px, 100vw"
-                className="object-cover"
+                className="object-contain"
               />
             </div>
           ))}
+          {video && (
+            <div className="relative h-full w-full shrink-0 snap-start bg-ink">
+              <iframe
+                src={video}
+                title={`Video: ${title}`}
+                loading="lazy"
+                allow="encrypted-media; picture-in-picture; fullscreen"
+                referrerPolicy="strict-origin-when-cross-origin"
+                className="absolute inset-0 size-full"
+              />
+            </div>
+          )}
         </div>
         {many && (
           <>
             <ArrowButton side="left" disabled={index === 0} onClick={() => go(index - 1)} />
-            <ArrowButton side="right" disabled={index === photos.length - 1} onClick={() => go(index + 1)} />
+            <ArrowButton side="right" disabled={index === count - 1} onClick={() => go(index + 1)} />
             <span aria-hidden className="pointer-events-none absolute right-3 bottom-3 rounded-full bg-ink/75 px-2.5 py-0.5 text-body-s font-semibold text-on-brand">
-              {index + 1} / {photos.length}
+              {index + 1} / {count}
             </span>
           </>
         )}
@@ -69,10 +83,26 @@ export function ProjectGallery({ photos, title }: { photos: string[]; title: str
                   i === index ? "border-primary" : "border-transparent opacity-70 hover:opacity-100",
                 )}
               >
-                <Image src={src} alt="" fill sizes="112px" className="object-cover" />
+                <Image src={src} alt="" fill sizes="112px" className="object-cover" style={{ objectPosition: focus[i] }} />
               </button>
             </li>
           ))}
+          {video && (
+            <li className="shrink-0">
+              <button
+                type="button"
+                onClick={() => go(photos.length)}
+                aria-label="Mostra il video"
+                aria-current={index === photos.length}
+                className={cn(
+                  "flex h-16 w-24 items-center justify-center gap-1 rounded-md border-2 bg-ink text-body-s font-semibold text-on-brand md:h-20 md:w-28",
+                  index === photos.length ? "border-primary" : "border-transparent opacity-80 hover:opacity-100",
+                )}
+              >
+                <Play className="size-4" aria-hidden /> Video
+              </button>
+            </li>
+          )}
         </ul>
       )}
     </div>

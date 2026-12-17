@@ -1,0 +1,1 @@
+ALTER TABLE "portfolio_items" ADD COLUMN "photo_focus" text[] DEFAULT '{}' NOT NULL;

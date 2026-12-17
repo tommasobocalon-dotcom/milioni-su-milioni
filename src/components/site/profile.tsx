@@ -241,7 +241,16 @@ export function ProfileView({ p }: { p: PartnerProfile }) {
                   {p.portfolio.map((item) => (
                     <li key={item.id} className="flex flex-col gap-2">
                       <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden rounded-md bg-muted text-ink-2">
-                        {item.videoUrl && videoEmbedUrl(item.videoUrl) ? (
+                        {item.imageUrl ? (
+                          // Foto e, come ultima scheda, il video (17/12/2026: prima il video nascondeva tutte le foto).
+                          <ProjectPhotos
+                            photos={item.photos.length ? item.photos : [item.imageUrl]}
+                            focus={item.photoFocus}
+                            video={item.videoUrl ? videoEmbedUrl(item.videoUrl) : null}
+                            title={item.title}
+                            sizes="(min-width: 1280px) 30vw, (min-width: 640px) 45vw, 100vw"
+                          />
+                        ) : item.videoUrl && videoEmbedUrl(item.videoUrl) ? (
                           <iframe
                             src={videoEmbedUrl(item.videoUrl)!}
                             title={`Video: ${item.title}`}
@@ -249,12 +258,6 @@ export function ProfileView({ p }: { p: PartnerProfile }) {
                             allow="encrypted-media; picture-in-picture; fullscreen"
                             referrerPolicy="strict-origin-when-cross-origin"
                             className="absolute inset-0 size-full"
-                          />
-                        ) : item.imageUrl ? (
-                          <ProjectPhotos
-                            photos={item.photos.length ? item.photos : [item.imageUrl]}
-                            title={item.title}
-                            sizes="(min-width: 1280px) 30vw, (min-width: 640px) 45vw, 100vw"
                           />
                         ) : item.kind === "property" ? (
                           <Home className="size-8" aria-hidden />

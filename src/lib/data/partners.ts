@@ -103,6 +103,7 @@ export async function getPartnerProfile(slug: string) {
         status: portfolioItems.status,
         imageUrl: portfolioItems.imageUrl,
         photos: portfolioItems.photos,
+        photoFocus: portfolioItems.photoFocus,
         videoUrl: portfolioItems.videoUrl,
       })
       .from(portfolioItems)

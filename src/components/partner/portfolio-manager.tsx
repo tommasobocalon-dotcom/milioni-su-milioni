@@ -49,6 +49,7 @@ export async function PortfolioManager({ partnerId, isAgency, defaultPlaceId }: 
                       fill
                       sizes="(min-width: 1280px) 30vw, (min-width: 640px) 45vw, 100vw"
                       className="object-cover"
+                      style={{ objectPosition: item.photoFocus[0] }}
                     />
                   ) : isAgency ? (
                     <Home className="size-8" aria-hidden />

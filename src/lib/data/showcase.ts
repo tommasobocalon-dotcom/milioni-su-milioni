@@ -3,6 +3,7 @@ import { and, desc, eq, gt, isNotNull, lte, ne, notInArray, sql, type SQL } from
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/lib/db/client";
 import { categories, municipalities, partners, portfolioItems, provinces, showcaseFeatures } from "@/lib/db/schema";
+import { videoEmbedUrl } from "@/lib/domain/extras";
 import type { PropertyContract } from "@/lib/domain/property-contract";
 import type { ShowcaseFilter } from "@/lib/domain/showcase-filter";
 import { profileHref } from "./search";
@@ -13,6 +14,10 @@ export type ShowcaseItem = {
   description: string | null;
   imageUrl: string;
   photos: string[];
+  /** Punto da tenere al centro di ogni foto nei riquadri (`object-position`), stesso ordine di `photos`. */
+  photoFocus: string[];
+  /** Video YouTube o Vimeo da incorporare (piano Premium), già controllato. */
+  video: string | null;
   partnerName: string;
   partnerSlug: string;
   categoryName: string;
@@ -31,6 +36,8 @@ const columns = {
   description: portfolioItems.description,
   imageUrl: portfolioItems.imageUrl,
   photos: portfolioItems.photos,
+  photoFocus: portfolioItems.photoFocus,
+  videoUrl: portfolioItems.videoUrl,
   partnerName: partners.displayName,
   partnerSlug: partners.slug,
   partnerType: partners.type,
@@ -63,6 +70,8 @@ const toItem = (r: Row, sponsored: boolean): ShowcaseItem => ({
   description: r.description,
   imageUrl: r.imageUrl!,
   photos: r.photos.length ? r.photos : [r.imageUrl!],
+  photoFocus: r.photoFocus,
+  video: r.videoUrl ? videoEmbedUrl(r.videoUrl) : null,
   partnerName: r.partnerName,
   partnerSlug: r.partnerSlug,
   categoryName: r.categoryName,

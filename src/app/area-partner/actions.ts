@@ -1,7 +1,7 @@
 "use server";
 
 import { and, count, eq, isNotNull, max } from "drizzle-orm";
-import { projectPhotosError, videoEmbedUrl } from "@/lib/domain/extras";
+import { photoFocus, projectPhotosError, videoEmbedUrl } from "@/lib/domain/extras";
 import { canBoost, PREMIUM_WEIGHT } from "@/lib/domain/ranking";
 import { randomUUID } from "node:crypto";
 import { revalidatePath, updateTag } from "next/cache";
@@ -279,6 +279,9 @@ export async function addPortfolioItem(_prev: ActionState, formData: FormData): 
     if (!ext) return { error: `"${file.name}" non è una foto JPG, PNG o WebP` };
     checked.push({ file, ext });
   }
+  // Un punto per foto, nello stesso ordine; mancante o non valido = centro.
+  const focus = formData.getAll("photoFocus");
+  const photoFocusList = files.map((_, i) => photoFocus(typeof focus[i] === "string" ? (focus[i] as string) : null));
   const photos = await Promise.all(
     checked.map(async ({ file, ext }) => (await putImage(`portfolio/${partner.id}-${randomUUID()}.${ext}`, Buffer.from(await file.arrayBuffer()), ext)).url),
   );
@@ -299,6 +302,7 @@ export async function addPortfolioItem(_prev: ActionState, formData: FormData): 
       hasBeforeAfter: !isProperty && d.hasBeforeAfter === "on",
       imageUrl: photos[0],
       photos,
+      photoFocus: photoFocusList,
       videoUrl: d.videoUrl || null,
       inInspiration: d.inInspiration === "on",
       sortOrder: (last ?? -1) + 1,

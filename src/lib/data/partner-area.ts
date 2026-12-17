@@ -220,6 +220,7 @@ export async function getPortfolio(partnerId: string) {
         status: portfolioItems.status,
         imageUrl: portfolioItems.imageUrl,
         photos: portfolioItems.photos,
+        photoFocus: portfolioItems.photoFocus,
         hasBeforeAfter: portfolioItems.hasBeforeAfter,
         inInspiration: portfolioItems.inInspiration,
       })

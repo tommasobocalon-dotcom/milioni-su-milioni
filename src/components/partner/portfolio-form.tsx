@@ -2,11 +2,12 @@
 
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { Plus } from "lucide-react";
+import { ImagePlus, Plus, X } from "lucide-react";
 import { addPortfolioItem, type ActionState } from "@/app/area-partner/actions";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { PROJECT_PHOTOS, projectPhotosError } from "@/lib/domain/extras";
+import { cn } from "@/lib/utils";
 import { PROPERTY_CONTRACTS } from "@/lib/domain/property-contract";
 
 /**
@@ -24,6 +25,8 @@ async function shrink(file: File): Promise<File> {
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.8));
   return blob ? new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }) : file;
 }
+
+type Photo = { file: File; url: string; focus: string };
 
 /** Nuovo elemento del portfolio: immobile per le agenzie, lavoro svolto per gli altri. */
 export function PortfolioForm({
@@ -46,35 +49,64 @@ export function PortfolioForm({
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [preparing, setPreparing] = useState(false);
   /**
-   * Anteprime delle foto scelte, nell'ordine in cui verranno pubblicate (la prima è la principale). Dopo una
-   * pubblicazione riuscita spariscono con il modulo svuotato.
+   * Foto scelte, nell'ordine in cui verranno pubblicate (la prima è la principale), ciascuna col punto da tenere al
+   * centro nei riquadri (17/12/2026). Si aggiungono anche in più volte; con un errore del server restano scelte.
    */
-  const [picked, setPicked] = useState<{ for: ActionState; urls: string[] }>({ for: state, urls: [] });
-  // Con un errore del server le foto restano scelte nel campo: anche le anteprime restano.
-  const previews = picked.for === state || !state.ok ? picked.urls : [];
-  const showPreviews = (files: File[]) => {
-    for (const url of picked.urls) URL.revokeObjectURL(url);
-    setPicked({ for: state, urls: files.map((f) => URL.createObjectURL(f)) });
-  };
+  const [photos, setPhotos] = useState<Photo[]>([]);
+  const [selected, setSelected] = useState(0);
   const form = useRef<HTMLFormElement>(null);
+  const [doneFor, setDoneFor] = useState<ActionState>(state);
+  if (state.ok && doneFor !== state) {
+    // Pubblicato: modulo e foto si svuotano.
+    setDoneFor(state);
+    setPhotos([]);
+    setSelected(0);
+  }
   useEffect(() => {
     if (state.ok) form.current?.reset();
   }, [state]);
+
+  /** Aggiunge foto alla scelta, oppure (`replace`) la sostituisce tutta. Oltre il massimo l'aggiunta non passa. */
+  function pickPhotos(files: File[], replace: boolean) {
+    if (!files.length) return;
+    const kept = replace ? [] : photos;
+    const error = projectPhotosError(kept.length + files.length);
+    if (!replace && kept.length + files.length > PROJECT_PHOTOS.max) return setPhotoError(error);
+    setPhotoError(kept.length + files.length > PROJECT_PHOTOS.max ? error : null);
+    if (replace) for (const p of photos) URL.revokeObjectURL(p.url);
+    setSelected(kept.length);
+    setPhotos([...kept, ...files.map((file) => ({ file, url: URL.createObjectURL(file), focus: "50% 50%" }))]);
+  }
+  function removePhoto(i: number) {
+    URL.revokeObjectURL(photos[i].url);
+    setPhotos(photos.filter((_, j) => j !== i));
+    setSelected((s) => (s >= i && s > 0 ? s - 1 : s));
+  }
+  function makeMain(i: number) {
+    setPhotos([photos[i], ...photos.filter((_, j) => j !== i)]);
+    setSelected(0);
+  }
+  function setFocus(i: number, focus: string) {
+    setPhotos(photos.map((p, j) => (j === i ? { ...p, focus } : p)));
+  }
+  const current = photos[selected];
 
   return (
     <form ref={form} onSubmit={(e) => {
         // Invio manuale: con action={...} React svuota il modulo anche quando il server risponde con un errore.
         e.preventDefault();
         const data = new FormData(e.currentTarget);
-        const files = data.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
-        const error = projectPhotosError(files.length);
+        const error = projectPhotosError(photos.length);
         setPhotoError(error);
         if (error) return;
         setPreparing(true);
-        Promise.all(files.map(shrink))
+        Promise.all(photos.map((p) => shrink(p.file)))
           .then((small) => {
             data.delete("photos");
-            for (const f of small) data.append("photos", f);
+            small.forEach((f, i) => {
+              data.append("photos", f);
+              data.append("photoFocus", photos[i].focus);
+            });
             startTransition(() => action(data));
           })
           .finally(() => setPreparing(false));
@@ -97,29 +129,97 @@ export function PortfolioForm({
             ))}
           </Select>
         </Field>
-        <Field label="Foto" htmlFor="pf-photos" required help={`Da ${PROJECT_PHOTOS.min} a ${PROJECT_PHOTOS.max} foto, JPG, PNG o WebP`}>
-          <Input
-            id="pf-photos"
-            name="photos"
-            type="file"
-            multiple
-            required
-            accept="image/jpeg,image/png,image/webp"
-            className="py-2"
-            onChange={(e) => showPreviews(Array.from(e.target.files ?? []))}
-          />
-        </Field>
       </div>
-      {previews.length > 0 && (
-        <ul aria-label="Anteprima delle foto scelte" className="flex flex-wrap gap-2">
-          {previews.map((src, i) => (
-            <li key={src} className="relative">
-              <Image src={src} alt={`Foto ${i + 1}`} unoptimized width={96} height={72} className="h-18 w-24 rounded-md object-cover" />
-              {i === 0 && <span className="absolute bottom-1 left-1 rounded-sm bg-brand px-1.5 py-0.5 text-caption text-on-brand">Principale</span>}
-            </li>
-          ))}
-        </ul>
-      )}
+      <fieldset className="flex flex-col gap-3">
+        <legend className="text-body-s font-semibold">
+          Foto <span className="text-error">*</span>
+        </legend>
+        <p className="text-caption text-ink-2">
+          Da {PROJECT_PHOTOS.min} a {PROJECT_PHOTOS.max} foto, JPG, PNG o WebP. La prima è la principale. Nei riquadri le foto vengono tagliate: tocca
+          il punto di ogni foto che deve restare sempre visibile.
+        </p>
+        {photos.length > 0 && (
+          <ul aria-label="Le foto scelte" className="flex flex-wrap gap-3">
+            {photos.map((p, i) => (
+              <li key={p.url} className="flex w-32 flex-col gap-1">
+                <button
+                  type="button"
+                  onClick={() => setSelected(i)}
+                  aria-pressed={i === selected}
+                  aria-label={`Scegli il punto da tenere al centro della foto ${i + 1}${i === 0 ? ", la principale" : ""}`}
+                  className={cn(
+                    "relative aspect-[4/3] w-full overflow-hidden rounded-md border-2 bg-muted",
+                    i === selected ? "border-primary" : "border-transparent",
+                  )}
+                >
+                  {/* Come apparirà nei riquadri: tagliata attorno al punto scelto. */}
+                  <Image src={p.url} alt="" unoptimized fill className="object-cover" style={{ objectPosition: p.focus }} />
+                  {i === 0 && <span className="absolute bottom-1 left-1 rounded-sm bg-brand px-1.5 py-0.5 text-caption text-on-brand">Principale</span>}
+                </button>
+                <div className="flex items-center justify-between gap-1">
+                  {i > 0 ? (
+                    <button type="button" onClick={() => makeMain(i)} className="text-caption font-semibold text-primary hover:underline">
+                      Metti per prima
+                    </button>
+                  ) : (
+                    <span />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => removePhoto(i)}
+                    aria-label={`Togli la foto ${i + 1}`}
+                    className="grid size-8 place-items-center rounded-full text-ink-2 hover:bg-muted hover:text-error"
+                  >
+                    <X className="size-4" aria-hidden />
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <PhotoPicker
+            label={photos.length ? "Cambia tutte le foto" : "Scegli le foto"}
+            ariaLabel={`Foto ${isAgency ? "dell'immobile" : "del lavoro"}: ${photos.length ? "cambia tutte le foto" : "scegli le foto"}`}
+            onPick={(files) => pickPhotos(files, true)}
+          />
+          {photos.length > 0 && photos.length < PROJECT_PHOTOS.max && <PhotoPicker label="Aggiungi altre foto" onPick={(files) => pickPhotos(files, false)} />}
+        </div>
+        {current && (
+          <div className="flex flex-col gap-2 rounded-md border border-line bg-page p-3">
+            <p className="text-body-s">
+              <strong>Foto {selected + 1}</strong>: tocca il punto da tenere al centro.{" "}
+              {current.focus !== "50% 50%" && (
+                <button type="button" onClick={() => setFocus(selected, "50% 50%")} className="font-semibold text-primary hover:underline">
+                  Rimetti al centro
+                </button>
+              )}
+            </p>
+            {/* Foto intera: il clic dà il punto in percentuale della foto. Da tastiera resta al centro. */}
+            <div className="relative self-start">
+              <Image
+                src={current.url}
+                alt={`Anteprima intera della foto ${selected + 1}`}
+                unoptimized
+                width={640}
+                height={480}
+                className="block h-auto max-h-80 w-auto max-w-full cursor-crosshair rounded-sm"
+                onClick={(e) => {
+                  const r = e.currentTarget.getBoundingClientRect();
+                  const x = Math.round(((e.clientX - r.left) / r.width) * 100);
+                  const y = Math.round(((e.clientY - r.top) / r.height) * 100);
+                  setFocus(selected, `${Math.min(100, Math.max(0, x))}% ${Math.min(100, Math.max(0, y))}%`);
+                }}
+              />
+              <span
+                aria-hidden
+                className="pointer-events-none absolute size-6 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-primary/60 shadow"
+                style={{ left: current.focus.split(" ")[0], top: current.focus.split(" ")[1] }}
+              />
+            </div>
+          </div>
+        )}
+      </fieldset>
       {isAgency ? (
         <div className="grid gap-4 sm:grid-cols-4">
           <Field label="Contratto" htmlFor="pf-contract" required>
@@ -171,5 +271,26 @@ export function PortfolioForm({
         <Plus aria-hidden /> {preparing ? "Preparo le foto…" : pending ? "Salvataggio…" : "Pubblica il lavoro"}
       </Button>
     </form>
+  );
+}
+
+/** Pulsante che apre la scelta dei file (campo nascosto dentro l'etichetta, raggiungibile da tastiera). */
+function PhotoPicker({ label, ariaLabel, onPick }: { label: string; ariaLabel?: string; onPick: (files: File[]) => void }) {
+  return (
+    <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-line bg-surface px-4 py-2 text-body-s font-semibold hover:border-primary has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-primary">
+      <ImagePlus className="size-4" aria-hidden />
+      {label}
+      <input
+        type="file"
+        aria-label={ariaLabel}
+        multiple
+        accept="image/jpeg,image/png,image/webp"
+        className="sr-only"
+        onChange={(e) => {
+          onPick(Array.from(e.target.files ?? []));
+          e.target.value = "";
+        }}
+      />
+    </label>
   );
 }
