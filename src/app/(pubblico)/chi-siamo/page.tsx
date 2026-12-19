@@ -175,14 +175,15 @@ export default function AboutPage() {
         </div>
       </section>
 
-      {/* Chiusura: due strade affiancate, per chi cerca e per chi lavora (sul telefono una sotto l'altra). */}
+      {/* Chiusura: due strade affiancate, per chi cerca e per chi lavora (sul telefono una sotto l'altra).
+          Da tablet in su le due colonne condividono le righe (subgrid): titoli, testi e pulsanti allineati. */}
       <section aria-labelledby="inizia" className="bg-brand-soft">
         <div className="container-page flex flex-col gap-10 py-16 md:py-20">
           <h2 id="inizia" className="font-display text-h2 md:text-h1">
             Da dove vuoi iniziare?
           </h2>
-          <div className="grid gap-10 md:grid-cols-2 md:gap-0 md:divide-x md:divide-brand/20">
-            <div className="flex flex-col items-start gap-4 md:pr-12">
+          <div className="grid gap-10 md:grid-cols-2 md:grid-rows-[auto_1fr_auto] md:gap-0 md:divide-x md:divide-brand/20">
+            <div className="flex flex-col items-start gap-4 md:row-span-3 md:grid md:grid-rows-subgrid md:justify-items-start md:pr-12">
               <h3 className="text-h3 font-semibold">Cerchi qualcuno per la casa</h3>
               <p className="text-body-l text-ink">
                 Trova l&apos;agenzia, il tecnico o l&apos;impresa artigiana che lavora nel tuo comune e scrivile in pochi passaggi.
@@ -192,11 +193,11 @@ export default function AboutPage() {
                 Avvia una ricerca
               </ButtonLink>
             </div>
-            <div className="flex flex-col items-start gap-4 border-t border-brand/20 pt-10 md:border-t-0 md:pt-0 md:pl-12">
+            <div className="flex flex-col items-start gap-4 md:row-span-3 md:grid md:grid-rows-subgrid md:justify-items-start border-t border-brand/20 pt-10 md:border-t-0 md:pt-0 md:pl-12">
               <h3 className="text-h3 font-semibold">Hai un&apos;impresa in Veneto</h3>
               <p className="text-body-l text-ink">
-                Presenta la tua attività con una scheda dedicata, mostra i lavori che hai realizzato e ricevi richieste di
-                contatto da clienti della tua zona.
+                Presenta la tua attività con una scheda dedicata, mostra i lavori realizzati e ricevi richieste di contatto da
+                clienti della tua zona.
               </p>
               <ButtonLink href="/per-i-professionisti" variant="secondary" className="mt-2">
                 Scopri i piani per la tua impresa
