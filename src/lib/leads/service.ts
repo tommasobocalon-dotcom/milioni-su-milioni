@@ -5,6 +5,7 @@ import { areaExtensions, boosts, leadEvents, leads, municipalities, partners, pr
 import { type BoostPlacement } from "@/lib/domain/offers";
 import { FREE_LEADS, freeLeadsLeft } from "@/lib/domain/free-plan";
 import { listingStatus } from "@/lib/domain/billing";
+import { LEGAL_VERSION } from "@/lib/domain/legal";
 import { decideLeadCharge, isDuplicateLead, DUPLICATE_WINDOW_DAYS } from "@/lib/domain/lead-rules";
 
 export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -32,7 +33,7 @@ export type NewLead = {
 
 /** Salva la richiesta in attesa di verifica OTP: non diventa un lead finché il numero non è verificato. */
 export async function createPendingLead(input: NewLead): Promise<string> {
-  const [row] = await db.insert(leads).values({ ...input, charge: "pending" }).returning({ id: leads.id });
+  const [row] = await db.insert(leads).values({ ...input, termsVersion: LEGAL_VERSION, charge: "pending" }).returning({ id: leads.id });
   return row.id;
 }
 

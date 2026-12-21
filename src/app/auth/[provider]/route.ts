@@ -11,6 +11,8 @@ const LOGIN = "/accedi";
  * (prima passava da Supabase, e Google mostrava "Continua su <progetto>.supabase.co"): al ritorno il token di Google
  * apre la sessione in Supabase con signInWithIdToken. `state` contro i link preparati da altri, `nonce` contro i token
  * riusati: tutti e due in un cookie di 10 minuti; a Google va l'impronta SHA-256 del nonce, a Supabase il nonce.
+ * `?termini=1` arriva solo da "Crea account" con la spunta su Termini e informativa: va nel cookie, e senza quella un
+ * account nuovo non nasce (acceptGoogleLogin).
  */
 export async function GET(request: NextRequest, ctx: { params: Promise<{ provider: string }> }) {
   const { provider } = await ctx.params;
@@ -33,7 +35,8 @@ export async function GET(request: NextRequest, ctx: { params: Promise<{ provide
     prompt: "select_account",
   }).toString();
   const res = NextResponse.redirect(url, 303);
-  res.cookies.set(GOOGLE_COOKIE, `${state}.${nonce}`, {
+  const terms = request.nextUrl.searchParams.get("termini") === "1" ? "1" : "0";
+  res.cookies.set(GOOGLE_COOKIE, `${state}.${nonce}.${terms}`, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",

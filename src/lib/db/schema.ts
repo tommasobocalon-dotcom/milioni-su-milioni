@@ -37,6 +37,12 @@ export const users = pgTable("users", {
   /** Email confermata con il link (o da Google/Apple). Null finché non è confermata. */
   emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
   role: userRole("role").notNull().default("client"),
+  /**
+   * Prova dell'accettazione di Termini e presa visione dell'informativa (LEGAL_VERSION) all'iscrizione, con password,
+   * Google o registrazione dell'azienda. Resta finché c'è l'account: il registro `auth.*` si cancella dopo 6 mesi.
+   */
+  termsAcceptedAt: timestamp("terms_accepted_at", { withTimezone: true }),
+  termsVersion: text("terms_version"),
   createdAt: createdAt(),
 });
 
@@ -453,6 +459,8 @@ export const leads = pgTable(
     clientPhone: text("client_phone").notNull(),
     privacyConsent: boolean("privacy_consent").notNull(),
     marketingConsent: boolean("marketing_consent").notNull().default(false),
+    /** Versione di Termini e informativa (LEGAL_VERSION) mostrata quando il cliente ha spuntato la casella. */
+    termsVersion: text("terms_version"),
     status: leadStatus("status").notNull().default("new"),
     charge: leadCharge("charge").notNull().default("pending"),
     tokensCharged: integer("tokens_charged").notNull().default(0),

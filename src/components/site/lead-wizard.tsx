@@ -317,7 +317,7 @@ export function LeadWizard({ ctx, places, initialServiceSlug, client }: Props) {
           </label>
           <label className="flex items-start gap-3 text-body-s sm:col-span-2">
             <input type="checkbox" className="mt-0.5 size-5 accent-primary" checked={marketing} onChange={(e) => setMarketing(e.target.checked)} />
-            <span>Facoltativo: voglio ricevere consigli e novità per la casa via email.</span>
+            <span>Facoltativo: voglio ricevere da GecoItalia consigli e novità per la casa via email. Posso cancellarmi quando voglio.</span>
           </label>
           <div className="sm:col-span-2">
             <Turnstile {...turnstile.widget} />

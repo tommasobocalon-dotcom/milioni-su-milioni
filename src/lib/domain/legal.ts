@@ -1,7 +1,7 @@
 /**
  * Versione di Termini e Informativa privacy. Si cambia a ogni revisione dei testi: compare in cima alle due pagine
- * e si salva nel registro (`audit_logs.data.terms`) quando qualcuno crea un account o registra un'azienda, così si sa
- * quale versione ha accettato.
+ * e si salva sull'account (`users.terms_version` e `terms_accepted_at`) quando qualcuno crea un account, con password
+ * o Google, o registra un'azienda, e su ogni richiesta (`leads.terms_version`): così si sa quale versione ha accettato.
  */
 export const LEGAL_VERSION = "2026-12-03";
 export const LEGAL_UPDATED = "3 dicembre 2026";

@@ -138,7 +138,7 @@ export async function signUp(
     return { ok: false, error: UNAVAILABLE };
   }
   const id = data.user.id;
-  const [created] = await db.insert(users).values({ id, email, name }).onConflictDoNothing().returning({ id: users.id });
+  const [created] = await db.insert(users).values({ id, email, name, termsAcceptedAt: new Date(), termsVersion: LEGAL_VERSION }).onConflictDoNothing().returning({ id: users.id });
   if (!created) return exists;
   await db.insert(auditLogs).values({ actor: email, action: "auth.signup", entity: "user", entityId: id, data: { terms: LEGAL_VERSION } });
   await markSignupBrowser(id);

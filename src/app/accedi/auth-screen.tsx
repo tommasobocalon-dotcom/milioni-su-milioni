@@ -15,7 +15,7 @@ const PROVIDER = { google: "Google", apple: "Apple" } as const;
 
 /** Messaggi per il ritorno da Google/Apple (?errore=<provider>-<motivo>). */
 function oauthMessage(code: string | undefined): string | null {
-  const match = code?.match(/^(google|apple)-(config|denied|state|token|email|link)$/);
+  const match = code?.match(/^(google|apple)-(config|denied|state|token|email|link|terms)$/);
   if (!match) return null;
   const name = PROVIDER[match[1] as keyof typeof PROVIDER];
   switch (match[2]) {
@@ -25,6 +25,8 @@ function oauthMessage(code: string | undefined): string | null {
       return `Accesso con ${name} annullato.`;
     case "email":
       return `${name} non ci ha dato un'email verificata: usa email e password.`;
+    case "terms":
+      return `Per creare l'account con ${name} spunta prima la casella su Termini e Informativa privacy, poi riprova.`;
     case "link":
       return `Con questa email c'è già un account: entra con email e password.`;
     default:
@@ -149,15 +151,13 @@ export function AuthShell({ audience = "client", children }: { audience?: Audien
           {children}
         </main>
         <p className="mx-auto w-full max-w-sm text-caption text-ink-2">
-          Continuando accetti i{" "}
           <Link href="/termini" className="underline">
             Termini
           </Link>{" "}
-          e l&apos;
+          ·{" "}
           <Link href="/privacy" className="underline">
             Informativa privacy
           </Link>
-          .
         </p>
       </div>
       <aside className="hidden flex-col justify-center gap-10 bg-brand px-16 py-16 text-on-brand lg:flex">

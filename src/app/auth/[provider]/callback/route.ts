@@ -27,7 +27,7 @@ export async function GET(request: NextRequest, ctx: { params: Promise<{ provide
   const q = request.nextUrl.searchParams;
   if (q.get("error")) return go(`${LOGIN}?errore=google-${q.get("error") === "access_denied" ? "denied" : "token"}`);
   // Senza il cookie (altro browser, più di 10 minuti) o con uno state diverso il giro non è partito da qui.
-  const [state, nonce] = request.cookies.get(GOOGLE_COOKIE)?.value.split(".") ?? [];
+  const [state, nonce, terms] = request.cookies.get(GOOGLE_COOKIE)?.value.split(".") ?? [];
   const code = q.get("code");
   if (!code || !state || !nonce || q.get("state") !== state) return go(`${LOGIN}?errore=google-state`);
 
@@ -43,7 +43,7 @@ export async function GET(request: NextRequest, ctx: { params: Promise<{ provide
 
   const sessionId = JSON.parse(Buffer.from(data.session.access_token.split(".")[1], "base64url").toString()).session_id as string;
   try {
-    await acceptGoogleLogin(data.user, sessionId);
+    await acceptGoogleLogin(data.user, sessionId, terms === "1");
   } catch (e) {
     await endAuthSession(sessionId);
     await supabase.auth.signOut({ scope: "local" }).catch(() => {});
@@ -51,7 +51,9 @@ export async function GET(request: NextRequest, ctx: { params: Promise<{ provide
     const [row] = await db.select({ id: users.id }).from(users).where(eq(users.id, data.user.id)).limit(1);
     if (!row) await supabaseAdmin()?.auth.admin.deleteUser(data.user.id);
     if (!(e instanceof OAuthError)) logError("[auth] accesso con Google non riuscito:", e);
-    return go(`${LOGIN}?errore=google-${e instanceof OAuthError ? e.code : "token"}`);
+    const code = e instanceof OAuthError ? e.code : "token";
+    // Senza la spunta si torna su "Crea account", dove c'è la casella da spuntare prima di riprovare con Google.
+    return go(`${LOGIN}?${code === "terms" ? "modo=registrati&" : ""}errore=google-${code}`);
   }
   await enterArea("client", data.session.access_token, previous);
   return go(await landingPathFor(data.user.id, "client"));

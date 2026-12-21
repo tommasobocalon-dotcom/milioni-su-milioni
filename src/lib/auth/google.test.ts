@@ -115,8 +115,30 @@ describe.skipIf(!UP)("collegamento di Google a un account esistente", () => {
     const { data } = await admin.auth.admin.createUser({ email, email_confirm: true });
     usersCreated.push(data.user!.id);
     const user = await withGoogle(data.user!.id, email);
-    await google.acceptGoogleLogin(user, await newSession(data.user!.id));
-    const [u] = await owner<{ name: string; verified: boolean }[]>`select name, email_verified_at is not null as verified from users where id = ${data.user!.id}`;
-    expect(u).toEqual({ name: "Proprietaria vera", verified: true });
+    await google.acceptGoogleLogin(user, await newSession(data.user!.id), true);
+    const [u] = await owner<{ name: string; verified: boolean; terms: string | null; acceptedAt: Date | null }[]>`
+      select name, email_verified_at is not null as verified, terms_version as terms, terms_accepted_at as "acceptedAt" from users where id = ${data.user!.id}`;
+    const { LEGAL_VERSION } = await import("@/lib/domain/legal");
+    expect(u).toMatchObject({ name: "Proprietaria vera", verified: true, terms: LEGAL_VERSION });
+    expect(u.acceptedAt).toBeInstanceOf(Date);
+  });
+
+  it("senza la spunta su Termini e informativa un account nuovo non nasce", async () => {
+    // Giro con Google partito da "Accedi" (o da "Crea account" senza spunta) con un'email mai vista.
+    const email = `prova.oauth.senza-termini.${Date.now()}@gmail.com`;
+    const { data } = await admin.auth.admin.createUser({ email, email_confirm: true });
+    usersCreated.push(data.user!.id);
+    const user = await withGoogle(data.user!.id, email);
+    await expect(google.acceptGoogleLogin(user, await newSession(data.user!.id))).rejects.toMatchObject({ code: "terms" });
+    const rows = await owner`select 1 from users where id = ${data.user!.id}`;
+    expect(rows).toHaveLength(0);
+  });
+
+  it("chi ha già l'account entra con Google anche senza la spunta", async () => {
+    const email = `prova.oauth.esistente.${Date.now()}@gmail.com`;
+    const id = await passwordAccount(email, true);
+    const user = await withGoogle(id, email);
+    await google.acceptGoogleLogin(user, await newSession(id));
+    expect(await state(id)).toMatchObject({ google: true });
   });
 });

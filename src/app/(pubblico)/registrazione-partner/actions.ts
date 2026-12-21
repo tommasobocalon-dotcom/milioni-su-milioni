@@ -106,7 +106,11 @@ export async function registerPartner(_prev: SignupState, formData: FormData): P
       .returning({ id: partners.id });
     await tx.insert(partnerMembers).values({ partnerId: p.id, userId: user.id, role: "owner" });
     await tx.insert(serviceAreas).values({ partnerId: p.id, provinceId: place.provinceId });
-    if (user.role === "client") await tx.update(users).set({ role: "partner" }).where(eq(users.id, user.id));
+    // Termini con le regole per le aziende accettati adesso: la prova resta sull'account, il registro sotto lo conferma.
+    await tx
+      .update(users)
+      .set({ ...(user.role === "client" && { role: "partner" as const }), termsAcceptedAt: new Date(), termsVersion: LEGAL_VERSION })
+      .where(eq(users.id, user.id));
     await tx.insert(auditLogs).values({ actor: user.email, action: "partner.signup", entity: "partner", entityId: p.id, data: { slug, terms: LEGAL_VERSION } });
     return p.id;
   });

@@ -2,6 +2,9 @@ import { expect, test } from "@playwright/test";
 import { ownIp } from "./client-ip";
 import { verifyPartner } from "./verify-partner";
 import { confirmEmail } from "./confirm-email";
+import postgres from "postgres";
+import { E2E_DATABASE_URL } from "../playwright.config";
+import { LEGAL_VERSION } from "../src/lib/domain/legal";
 
 test.use(ownIp());
 
@@ -42,6 +45,14 @@ test("un'azienda si registra, la scheda resta nascosta fino all'attivazione del 
   await page.getByRole("button", { name: "Continua: scegli il piano" }).click();
   await expect(page).toHaveURL(/\/area-partner\/abbonamento\?benvenuto=1$/);
   await expect(page.getByText("Scheda creata.")).toBeVisible();
+
+  // La prova dell'accettazione di Termini e informativa resta sull'account (il registro auth.* si cancella dopo 6 mesi).
+  const sql = postgres(E2E_DATABASE_URL, { max: 1, onnotice: () => {} });
+  const [account] = await sql<{ version: string | null; acceptedAt: Date | null }[]>`
+    select terms_version as version, terms_accepted_at as "acceptedAt" from users where email = ${email}`;
+  await sql.end();
+  expect(account.version).toBe(LEGAL_VERSION);
+  expect(account.acceptedAt).toBeInstanceOf(Date);
 
   // Prima del pagamento la scheda non è pubblica, né da sola né nei risultati di Trova professionista.
   const profile = "/professionisti/treviso/idraulico/idraulica-verdi-treviso";

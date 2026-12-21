@@ -199,7 +199,7 @@ export function LoginForm({
           {/* Link normali, non <Link>: le route /auth/* rimandano al sito del provider con una navigazione completa. */}
           <div className="flex flex-col gap-3">
             {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- route handler, non una pagina */}
-            <a href="/auth/google" onClick={guardProvider} className={cn(providerLink, "border border-line bg-surface text-ink hover:bg-crema-100")}>
+            <a href={signup && accepted ? "/auth/google?termini=1" : "/auth/google"} onClick={guardProvider} className={cn(providerLink, "border border-line bg-surface text-ink hover:bg-crema-100")}>
               <GoogleIcon /> Continua con Google
             </a>
           </div>
