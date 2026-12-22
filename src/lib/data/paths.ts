@@ -4,6 +4,14 @@ import { cacheLife, cacheTag } from "next/cache";
 import { db } from "@/lib/db/client";
 import { areaExtensions, categories, municipalities, partners, portfolioItems, provinces, serviceAreas } from "@/lib/db/schema";
 
+/**
+ * Con Cache Components la build fallisce se generateStaticParams non dà nemmeno un risultato (sito appena svuotato,
+ * nessun professionista online): si prepara allora un indirizzo che non esiste, fermato dal proxy con un 404 (isImpossiblePath).
+ */
+export function atLeastOne<T extends Record<string, string>>(params: T[], ...keys: (keyof T)[]): T[] {
+  return params.length ? params : [Object.fromEntries(keys.map((k) => [k, "_"])) as T];
+}
+
 /** Percorsi dei profili pubblici da prerenderizzare (pagine indicizzabili, PRD §5.4 e §15). */
 export async function listPublicPartnerPaths() {
   "use cache";

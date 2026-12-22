@@ -10,7 +10,7 @@ import { LogoPartner } from "@/components/ui/logo-partner";
 import { userOfAreas } from "@/lib/auth/session";
 import { getMunicipalities } from "@/lib/data/catalog";
 import { getRequestContext } from "@/lib/data/partners";
-import { listPublicPartnerPaths } from "@/lib/data/paths";
+import { atLeastOne, listPublicPartnerPaths } from "@/lib/data/paths";
 import { db } from "@/lib/db/client";
 import { leads, users } from "@/lib/db/schema";
 
@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "Richiedi un contatto", robots: { ind
 
 export async function generateStaticParams() {
   const paths = await listPublicPartnerPaths();
-  return paths.map((p) => ({ slug: p.slug }));
+  return atLeastOne(paths.map((p) => ({ slug: p.slug })), "slug");
 }
 
 export default function RequestPage({ params, searchParams }: PageProps<"/richiesta/[slug]">) {

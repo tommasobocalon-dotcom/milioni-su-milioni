@@ -5,12 +5,17 @@ import { ProfilePreviewNotice, ProfileView } from "@/components/site/profile";
 import { TrackEvent } from "@/components/site/track-event";
 import { managesPartner } from "@/lib/auth/session";
 import { getPartnerProfile } from "@/lib/data/partners";
-import { listPublicPartnerPaths } from "@/lib/data/paths";
+import { atLeastOne, listPublicPartnerPaths } from "@/lib/data/paths";
 import { aLuogo } from "@/lib/domain/format";
 
 export async function generateStaticParams() {
   const paths = await listPublicPartnerPaths();
-  return paths.filter((p) => p.type !== "agency").map((p) => ({ provincia: p.provinceSlug, categoria: p.categorySlug, slug: p.slug }));
+  return atLeastOne(
+    paths.filter((p) => p.type !== "agency").map((p) => ({ provincia: p.provinceSlug, categoria: p.categorySlug, slug: p.slug })),
+    "provincia",
+    "categoria",
+    "slug",
+  );
 }
 
 export async function generateMetadata({ params }: PageProps<"/professionisti/[provincia]/[categoria]/[slug]">): Promise<Metadata> {
