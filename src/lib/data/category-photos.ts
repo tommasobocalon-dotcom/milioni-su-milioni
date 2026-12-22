@@ -59,18 +59,18 @@ export const ABOUT_PHOTOS = {
     src: "/foto/chi-siamo/perche-esistiamo-divano.jpg",
     alt: "Coppia sul divano verde davanti a un tavolino pieno di biglietti da visita; sopra di loro una barra di ricerca con scritto gecoitalia.it",
   },
-  // Schede di "Che cosa facciamo": foto nostre (22/12/2026, Higgsfield, oggetti su bianco), senza credito.
+  // Schede di "Che cosa facciamo": foto nostre (22/12/2026, Higgsfield ritoccate a mano, su fondo chiaro), senza credito.
   businesses: {
-    src: "/foto/chi-siamo/cosa-imprese-attrezzi.jpg",
-    alt: "Gli attrezzi dei mestieri della casa in ordine su un tavolo bianco: chiavi di casa, metro e matita, chiave inglese, cercafase, pennello, cazzuola e un rotolo di disegni",
+    src: "/foto/chi-siamo/cosa-imprese-attrezzi-usati.jpg",
+    alt: "Attrezzi dei mestieri della casa, un po' usati, in ordine su un tavolo bianco: chiavi di casa, metro e matita, chiave inglese, cercafase, filo elettrico, pennello, cazzuola e un rotolo di disegni",
   },
   profile: {
-    src: "/foto/chi-siamo/cosa-scheda-lavori.jpg",
-    alt: "Tablet con le foto dei lavori finiti, le stesse foto stampate, campioni di legno, piastrella e colore verde e un biglietto da visita su un tavolo bianco",
+    src: "/foto/chi-siamo/cosa-scheda-bacheca.jpg",
+    alt: "Bacheca di sughero con le foto dei lavori su case venete (tetto di coppi, travi, portici, pavimento alla veneziana) e un foglio scritto a mano con servizi e orari",
   },
   contact: {
-    src: "/foto/chi-siamo/cosa-contatto-agenda.jpg",
-    alt: "Telefono con la cover verde che squilla accanto a un'agenda aperta con 7 marzo, 13:30 cerchiato a matita e una tazzina di caffè",
+    src: "/foto/chi-siamo/cosa-contatto-agenda-marrone.jpg",
+    alt: "Telefono che squilla accanto a un'agenda marrone aperta con 7 marzo, 13:30 cerchiato a matita e una tazzina di caffè",
   },
 } satisfies Record<string, CategoryPhoto>;
 
