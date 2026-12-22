@@ -5,7 +5,7 @@ import { and, eq, gt, inArray, isNotNull, isNull, like, or, sql } from "drizzle-
 import Stripe from "stripe";
 import { db } from "@/lib/db/client";
 import { areaExtensions, boosts, partners, plans, provinces, stripeProcessed, subscriptions } from "@/lib/db/schema";
-import { accountStatusFrom, cancellationDate, areaExtensionFromCheckout, listingStatus, homeSponsorFromCheckout, searchBoostFromCheckout, periodFromItems, planFromLookupKey, planLookupKey, subscriptionStatusFromStripe, TRIAL_DAYS } from "@/lib/domain/billing";
+import { accountStatusFrom, cancellationDate, areaExtensionFromCheckout, listingStatus, homeSponsorFromCheckout, searchBoostFromCheckout, periodFromItems, planFromLookupKey, planLookupKey, subscriptionStatusFromStripe } from "@/lib/domain/billing";
 import { AREA_EXTENSION_OFFER, changePromo, HOME_SPONSOR_PACKAGES, homeSponsorPrice, launchDate, planPromo, provinceIdsFrom, SEARCH_BOOST_PACKAGES } from "@/lib/domain/offers";
 import { grantAreaExtensions, grantHomeSponsor, grantSearchBoost, lockBillingPartner, unlockLeads, type Tx } from "@/lib/leads/service";
 import { alertTeam } from "@/lib/notify";
@@ -151,8 +151,8 @@ export async function createAreaExtensionCheckout(payer: Payer, ids: number[]): 
 }
 
 /**
- * Sconto Stripe della promo sul primo pagamento del piano. Dura un mese da quando si applica: copre la prima fattura
- * dopo i 7 giorni di prova, mentre con "once" lo consumerebbe la fattura a 0 € della prova. L'id contiene l'importo,
+ * Sconto Stripe della promo sul primo pagamento del piano. "once": solo la fattura che si paga subito. "repeating"
+ * (un mese) serve ai vecchi abbonamenti ancora in prova, dove "once" lo consumerebbe la fattura a 0 €. L'id contiene l'importo,
  * così se cambia la promo nasce un coupon nuovo.
  */
 async function promoCoupon(planCode: string, period: "monthly" | "yearly", amountOffCents: number, duration: "repeating" | "once" = "repeating"): Promise<string> {
@@ -175,6 +175,7 @@ async function hasFreePlan(tx: Tx, partnerId: string): Promise<boolean> {
   return !!row;
 }
 
+/** Nessun periodo di prova (soci, 22/12/2026): il primo periodo si paga nel Checkout. Gratis c'è solo il piano di lancio. */
 export async function createSubscriptionCheckout(payer: Payer, planCode: string, period: "monthly" | "yearly"): Promise<string> {
   return db.transaction(async (tx) => {
     await lockBillingPartner(tx, payer.partnerId);
@@ -206,12 +207,10 @@ export async function createSubscriptionCheckout(payer: Payer, planCode: string,
       if (sub.status !== "canceled" && sub.status !== "incomplete_expired") throw alreadySubscribed();
     }
 
-    const [past] = await tx.select({ id: subscriptions.id }).from(subscriptions)
-      .where(and(eq(subscriptions.partnerId, payer.partnerId), isNotNull(subscriptions.stripeSubscriptionId))).limit(1);
     const fromFree = await hasFreePlan(tx, payer.partnerId);
     const metadata = { kind: "subscription", partnerId: payer.partnerId };
     const promo = planPromo(plan, period, new Date(), launchDate(), { guaranteed: fromFree });
-    const coupon = promo ? await promoCoupon(plan.code, period, promo.listCents - promo.payNowCents) : null;
+    const coupon = promo ? await promoCoupon(plan.code, period, promo.listCents - promo.payNowCents, "once") : null;
     const session = await stripe().checkout.sessions.create({
       mode: "subscription",
       customer,
@@ -223,8 +222,6 @@ export async function createSubscriptionCheckout(payer: Payer, planCode: string,
       subscription_data: {
         metadata: promo?.giftHomeDays ? { ...metadata, giftHomeDays: String(promo.giftHomeDays), giftHomePrice: price } : metadata,
         default_tax_rates: await taxRates(),
-        // La prova spetta solo al primo abbonamento di chi non viene dal piano gratuito di lancio.
-        ...(past || fromFree ? {} : { trial_period_days: TRIAL_DAYS }),
       },
       success_url: `${appUrl()}/api/stripe/ritorno?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${appUrl()}/area-partner/abbonamento`,

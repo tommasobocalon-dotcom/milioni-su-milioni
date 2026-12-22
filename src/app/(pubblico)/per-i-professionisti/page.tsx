@@ -47,8 +47,8 @@ const faq = (free: boolean) => [
   {
     q: "Come pago? Posso disdire?",
     a: free
-      ? "Se scegli subito un piano, i primi 7 giorni sono gratis: inserisci la carta e se disdici prima non paghi nulla. Se invece parti dal piano gratuito paghi da quando scegli il piano. Si paga in anticipo, con carta o addebito SEPA. Disdici quando vuoi dall'Area aziende: il piano resta attivo fino alla fine del periodo pagato."
-      : "I primi 7 giorni sono gratis: inserisci la carta e se disdici prima non paghi nulla. Poi paghi in anticipo, con carta o addebito SEPA. Disdici quando vuoi dall'Area aziende: il piano resta attivo fino alla fine del periodo pagato.",
+      ? "Parti dal piano gratuito, senza carta, oppure scegli subito un piano a pagamento: paghi quando lo scegli. Si paga in anticipo, con carta o addebito SEPA. Disdici quando vuoi dall'Area aziende: il piano resta attivo fino alla fine del periodo pagato."
+      : "Paghi quando scegli il piano. Si paga in anticipo, con carta o addebito SEPA. Disdici quando vuoi dall'Area aziende: il piano resta attivo fino alla fine del periodo pagato.",
   },
   {
     q: "Quanto ci metto a partire?",
@@ -85,7 +85,7 @@ export default async function ForProfessionalsPage() {
               {[
                 "Richieste dei clienti gratis e illimitate",
                 "Richieste confermate dal cliente via email",
-                free ? `Per il lancio parti gratis, fino a ${FREE_LEADS} richieste` : "7 giorni di prova gratis, poi disdici quando vuoi",
+                free ? `Per il lancio parti gratis, fino a ${FREE_LEADS} richieste` : "Disdici quando vuoi",
               ].map((t) => (
                 <li key={t} className="flex items-center gap-2">
                   <Check className="size-5 shrink-0 text-salvia-300" aria-hidden /> {t}
@@ -137,7 +137,7 @@ export default async function ForProfessionalsPage() {
             <h2 id="piani-titolo" className="font-display text-h2 md:text-h1">
               Scegli il tuo piano
             </h2>
-            <p className="text-body text-ink-2">Con tutti i piani le richieste dei clienti sono gratis e illimitate. I primi 7 giorni non paghi nulla.</p>
+            <p className="text-body text-ink-2">Con tutti i piani le richieste dei clienti sono gratis e illimitate.</p>
           </div>
           {free && (
             <div className="flex flex-col gap-4 rounded-lg border-2 border-primary bg-surface p-6 md:flex-row md:items-center md:justify-between">

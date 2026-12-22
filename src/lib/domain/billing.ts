@@ -4,9 +4,6 @@
  */
 import { HOME_SPONSOR_PACKAGES, provinceIdsFrom, SEARCH_BOOST_PACKAGES } from "./offers";
 
-/** Giorni di prova gratuita al primo abbonamento (documento del 4/11/2026). */
-export const TRIAL_DAYS = 7;
-
 export type SubscriptionStatus = "activating" | "active" | "suspended" | "cancelled";
 
 /** Sospensione immediata al pagamento fallito: nessun periodo di tolleranza (decisione del 26/10/2026). */

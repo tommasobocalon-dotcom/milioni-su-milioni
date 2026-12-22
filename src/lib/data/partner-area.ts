@@ -251,18 +251,6 @@ export async function getExtras(partnerId: string, now: Date) {
   });
 }
 
-/** La prova gratuita spetta solo a chi non ha mai avuto un abbonamento Stripe (vedi createSubscriptionCheckout). */
-export async function hadStripeSubscription(partnerId: string): Promise<boolean> {
-  return asPartner(partnerId, async (tx) => {
-    const [row] = await tx
-      .select({ id: subscriptions.id })
-      .from(subscriptions)
-      .where(and(eq(subscriptions.partnerId, partnerId), isNotNull(subscriptions.stripeSubscriptionId)))
-      .limit(1);
-    return !!row;
-  });
-}
-
 /** Piano gratuito: richieste con i contatti usate e richieste in attesa senza contatti. */
 export async function getFreePlanUsage(partnerId: string) {
   return asPartner(partnerId, async (tx) => {
@@ -274,7 +262,7 @@ export async function getFreePlanUsage(partnerId: string) {
   });
 }
 
-/** L'azienda è partita dal piano gratuito di lancio: niente prova di 7 giorni e promo garantite anche dopo i 6 mesi. */
+/** L'azienda è partita dal piano gratuito di lancio: promo garantite anche dopo i 6 mesi. */
 export async function hadFreePlan(partnerId: string): Promise<boolean> {
   return asPartner(partnerId, async (tx) => {
     const [row] = await tx

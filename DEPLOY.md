@@ -211,7 +211,7 @@ Abbonamenti (mensile o annuale), pacchetti in euro e portale clienti passano da 
 4. **Vercel.** Apri `.env.vercel`, copia tutto e incollalo in Vercel → progetto → **Settings → Environment Variables** (il campo *Key* accetta un .env intero), salva e fai **Redeploy**. Bastano queste due variabili: `STRIPE_TAX_RATE_ID` e `CRON_SECRET` sono facoltative.
 5. **Tentativi e sospensione.** **Settings → Billing → Subscriptions and emails**: lascia i tentativi automatici (Smart Retries) e le email di pagamento fallito; dopo l'ultimo tentativo scegli *cancel the subscription*. Al primo pagamento fallito l'app sospende subito la scheda e la riattiva da sola quando un tentativo va a buon fine.
 
-La prova gratuita di 7 giorni parte da sola al primo abbonamento di ogni azienda.
+Non c'è un periodo di prova: il primo periodo si paga nel Checkout (22/12/2026). L'unica partenza gratis è il piano di lancio, fino a 3 richieste, senza Stripe.
 
 **In locale** il webhook si riceve con la [Stripe CLI](https://docs.stripe.com/stripe-cli):
 ```

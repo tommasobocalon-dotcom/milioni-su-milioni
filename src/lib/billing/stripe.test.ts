@@ -162,6 +162,14 @@ describe("Checkout abbonamento", () => {
     expect(fake.stripe.checkout.sessions.expire).toHaveBeenCalledBefore(fake.stripe.checkout.sessions.create);
   });
 
+  it("nessun periodo di prova: si paga subito, con la promo sulla sola prima fattura", async () => {
+    fake.stripe.checkout.sessions.create.mockResolvedValue({ url: "https://checkout.stripe.test/" });
+    await createSubscriptionCheckout(payer, "premium", "monthly");
+    const [[params]] = fake.stripe.checkout.sessions.create.mock.calls;
+    expect(params.subscription_data).not.toHaveProperty("trial_period_days");
+    expect(params.discounts[0].coupon).toMatch(/-once$/);
+  });
+
   it("rinuncia al nuovo Checkout se quello precedente si è appena concluso", async () => {
     fake.stripe.checkout.sessions.list.mockImplementation(() => page({ id: "cs_in_corso", mode: "subscription" }));
     fake.stripe.checkout.sessions.expire.mockRejectedValue(new Error("Sessione non più aperta"));

@@ -12,7 +12,7 @@ import { PartnerSkeleton } from "@/components/partner/skeleton";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { requirePartner } from "@/lib/auth/session";
 import { changePromoUsed, pendingPlanChange, stripeConfigured } from "@/lib/billing/stripe";
-import { getFreePlanUsage, getSubscription, hadFreePlan, hadStripeSubscription } from "@/lib/data/partner-area";
+import { getFreePlanUsage, getSubscription, hadFreePlan } from "@/lib/data/partner-area";
 import { getPlansWithPromo } from "@/lib/data/plans";
 import { demoMode } from "@/lib/demo-mode";
 import { FREE_LEADS, freePlanOpen } from "@/lib/domain/free-plan";
@@ -53,13 +53,11 @@ export default function SubscriptionPage({ searchParams }: PageProps<"/area-part
 async function Chooser({
   owner,
   demo,
-  trial,
   current,
   guaranteed = false,
 }: {
   owner: boolean;
   demo: boolean;
-  trial: boolean;
   current?: { code: string; period: "monthly" | "yearly"; partnerId: string };
   /** Partita dal piano gratuito: promo dell'annuale anche dopo i 6 mesi dal lancio. */
   guaranteed?: boolean;
@@ -83,7 +81,7 @@ async function Chooser({
     },
     features: planFeatures(p.code),
   }));
-  return <PlanChooser plans={plans} demo={demo} owner={owner} trial={trial} current={current} guaranteed={guaranteed} />;
+  return <PlanChooser plans={plans} demo={demo} owner={owner} current={current} guaranteed={guaranteed} />;
 }
 
 async function Subscription({
@@ -97,7 +95,7 @@ async function Subscription({
 }) {
   // Pagina raggiungibile anche con account sospeso: è qui che il partner paga per riattivarsi.
   const { partner, memberRole } = await requirePartner({ allowSuspended: true, allowView: true });
-  const [sub, hadStripe, fromFree] = await Promise.all([getSubscription(partner.id), hadStripeSubscription(partner.id), hadFreePlan(partner.id)]);
+  const [sub, fromFree] = await Promise.all([getSubscription(partner.id), hadFreePlan(partner.id)]);
   await connection();
   const now = new Date();
   const stripeOn = stripeConfigured();
@@ -128,7 +126,7 @@ async function Subscription({
     </section>
   );
   const chooser = canChoose ? (
-    <Chooser owner={owner} demo={demo} trial={!hadStripe && !fromFree} guaranteed={fromFree} />
+    <Chooser owner={owner} demo={demo} guaranteed={fromFree} />
   ) : (
     <ButtonLink href="/per-i-professionisti#piani" className="self-start">
       Vedi i piani
@@ -280,8 +278,8 @@ async function Subscription({
               Scegli il tuo piano
             </h2>
             <p className="text-body-s text-ink-2">
-              Le promo valgono anche per te: primo mese a prezzo scontato e annuale in promo, anche dopo la fine del lancio. Paghi da subito,
-              senza i 7 giorni di prova, e il piano gratuito si chiude da solo appena quello nuovo è attivo.
+              Le promo valgono anche per te: primo mese a prezzo scontato e annuale in promo, anche dopo la fine del lancio. Paghi da subito e
+              il piano gratuito si chiude da solo appena quello nuovo è attivo.
             </p>
           </div>
           {chooser}
@@ -298,8 +296,8 @@ async function Subscription({
         {notice}
         {teamSuspension}
         <p className="rounded-lg bg-ambra-100 p-4 text-body-s">
-          Il piano <strong>{sub.planName}</strong> è attivo in prova, senza pagamento. Scegli il piano qui sotto per collegarlo a un
-          pagamento: quello di prova si chiude da solo appena il nuovo è attivo.
+          Il piano <strong>{sub.planName}</strong> è attivo senza pagamento. Scegli il piano qui sotto per collegarlo a un
+          pagamento: quello attuale si chiude da solo appena il nuovo è attivo.
         </p>
         {chooser}
       </div>
@@ -413,7 +411,7 @@ async function Subscription({
               che restano, scendendo il cambio parte dal prossimo rinnovo, così non perdi ciò che hai già pagato.
             </p>
           </div>
-          <Chooser owner={owner} demo={demo} trial={false} current={{ code: sub.planCode, period: sub.period, partnerId: partner.id }} />
+          <Chooser owner={owner} demo={demo} current={{ code: sub.planCode, period: sub.period, partnerId: partner.id }} />
         </section>
       )}
       <p className="text-body-s text-ink-2">

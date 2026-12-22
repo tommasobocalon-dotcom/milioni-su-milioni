@@ -20,14 +20,12 @@ export function PlanChooser({
   plans,
   demo,
   owner,
-  trial,
   current,
   guaranteed = false,
 }: {
   plans: ChooserPlan[];
   demo: boolean;
   owner: boolean;
-  trial: boolean;
   current?: { code: string; period: "monthly" | "yearly" };
   /** Partita dal piano gratuito: l'annuale in promo vale anche dopo il lancio. */
   guaranteed?: boolean;
@@ -64,7 +62,6 @@ export function PlanChooser({
             </button>
           ))}
         </div>
-        {trial && !demo && <p className="text-body-s font-semibold text-primary">I primi 7 giorni sono gratis: oggi non paghi nulla.</p>}
       </div>
 
       <ul className="grid gap-5 lg:grid-cols-3">
@@ -105,7 +102,7 @@ export function PlanChooser({
                 ) : (
                   <CheckoutButton
                     action={() => (current ? startPlanChange(p.code, period) : startSubscriptionCheckout(p.code, period))}
-                    confirm={current && promo ? `Passi a ${p.name} ${yearly ? "annuale" : "mensile"} in promo: ${formatEuro(promo.payNowCents)} + IVA per il primo periodo, meno i giorni non usati del piano attuale. Se stai già pagando, l'addebito è immediato e il nuovo periodo parte oggi; se sei in prova, paghi alla fine della prova. Confermi?` : undefined}
+                    confirm={current && promo ? `Passi a ${p.name} ${yearly ? "annuale" : "mensile"} in promo: ${formatEuro(promo.payNowCents)} + IVA per il primo periodo, meno i giorni non usati del piano attuale. L'addebito è immediato e il nuovo periodo parte oggi. Confermi?` : undefined}
                     className="w-full"
                     variant={featured && !current ? "primary" : "secondary"}
                     disabled={!owner || isCurrent}

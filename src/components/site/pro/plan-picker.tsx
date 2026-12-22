@@ -77,10 +77,6 @@ export function PlanPicker({ plans }: { plans: PlanCard[] }) {
                 <ButtonLink href="/registrazione-partner" variant={featured ? "primary" : "secondary"} className="w-full">
                   Scegli {p.name}
                 </ButtonLink>
-                <p className="text-center text-caption text-ink-2">
-                  7 giorni gratis, poi {formatEuro((yearly ? p.promo.yearly : p.promo.monthly)?.payNowCents ?? (yearly ? p.yearlyPriceCents : p.monthlyPriceCents))}
-                  {yearly ? " per l'anno" : (p.promo.monthly ? " il primo mese" : " al mese")}
-                </p>
               </div>
             </li>
           );

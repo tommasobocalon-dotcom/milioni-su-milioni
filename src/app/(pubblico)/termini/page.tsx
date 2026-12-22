@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { MediaCredits } from "@/components/site/credits";
 import { LegalDraft } from "@/components/site/legal-draft";
-import { TRIAL_DAYS } from "@/lib/domain/billing";
 import { FREE_LEADS } from "@/lib/domain/free-plan";
 import { REPORT_REASONS, REPORT_WINDOW_HOURS } from "@/lib/domain/lead-rules";
 import { LEGAL_EMAIL, LEGAL_OWNER } from "@/lib/domain/legal";
@@ -166,7 +165,7 @@ export default function TermsPage() {
               aziende al momento dell&apos;acquisto.
             </li>
             <li>Si paga in anticipo con carta o addebito SEPA tramite Stripe. L&apos;abbonamento si rinnova da solo alla fine di ogni periodo.</li>
-            <li>Chi sceglie subito un piano ha {TRIAL_DAYS} giorni di prova: inserisce la carta e, se disdice prima della fine della prova, non paga nulla.</li>
+            <li>Non c&apos;è un periodo di prova: il primo periodo si paga quando si sceglie il piano. L&apos;unica partenza senza pagare è il piano gratuito di lancio.</li>
             <li>
               Si disdice quando si vuole da Area aziende → Abbonamento → &laquo;Disdici l&apos;abbonamento&raquo;. Il piano resta attivo fino alla fine del periodo già
               pagato, che non viene rimborsato: fino a quel giorno la scheda è visibile e arrivano le richieste, poi la scheda non compare più sul sito e non ci sono
@@ -185,7 +184,7 @@ export default function TermsPage() {
             Chi si registra nei primi 6 mesi dall&apos;apertura del sito e non ha mai avuto un abbonamento può partire senza pagare, con le funzioni del piano Base, finché
             non riceve {FREE_LEADS} richieste in tutto (le richieste segnalate e accolte non contano). Alla {FREE_LEADS}ª richiesta il piano gratuito finisce: la scheda esce
             dai risultati finché l&apos;azienda non sceglie un piano a pagamento. Le richieste confermate insieme all&apos;ultima mostrano i dati del cliente solo dopo la
-            scelta del piano. Chi parte dal piano gratuito ha le promo di lancio anche dopo i 6 mesi, ma non i {TRIAL_DAYS} giorni di prova.
+            scelta del piano. Chi parte dal piano gratuito ha le promo di lancio anche dopo i 6 mesi. Chi sceglie subito un piano a pagamento non può passare dopo al piano gratuito.
           </p>,
         ],
         [
