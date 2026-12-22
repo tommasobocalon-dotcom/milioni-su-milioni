@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
+import { LogOut } from "lucide-react";
 import { PartnerSignupForm, type OptionGroup } from "@/components/site/partner-signup-form";
 import { logoutBusiness } from "@/app/accedi/actions";
-import { ButtonLink } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { userOfAreas } from "@/lib/auth/session";
 import { getCategories, getMunicipalities, getOpenProvinceCodes } from "@/lib/data/catalog";
 import { isProvinceOpen } from "@/lib/domain/open-areas";
@@ -95,14 +96,24 @@ async function SignupStep() {
 
   return (
     <>
-      <Steps current={1} />
-      <div className="text-body-s">
-        Accesso come <strong>{user.email}</strong>: sarai il titolare dell&apos;account aziendale.{" "}
-        {/* Chi arriva qui da "Area aziende" con una sessione ancora aperta deve poter cambiare account. */}
-        <form action={logoutBusiness} className="inline">
-          <button className="font-semibold text-primary underline">Non sei tu? Esci</button>
+      {/* Ci arriva anche chi ha scelto "Accedi" con un account senza azienda: deve capire perché e poter uscire. */}
+      <section aria-labelledby="account-senza-azienda" className="flex flex-col gap-4 rounded-lg border border-line bg-surface p-6">
+        <div className="flex flex-col gap-2">
+          <h2 id="account-senza-azienda" className="text-h3 font-semibold">
+            Il tuo account non ha ancora un&apos;azienda
+          </h2>
+          <p className="text-body-s text-ink-2">
+            Accesso come <strong className="break-all text-ink">{user.email}</strong>. Per entrare nell&apos;Area aziende registra qui sotto la tua attività: ne sarai il titolare. Se
+            l&apos;hai già registrata con un&apos;altra email, esci e accedi con quella.
+          </p>
+        </div>
+        <form action={logoutBusiness}>
+          <Button variant="secondary">
+            <LogOut aria-hidden /> Esci
+          </Button>
         </form>
-      </div>
+      </section>
+      <Steps current={1} />
       <PartnerSignupForm categories={categoryGroups} places={placeGroups} />
     </>
   );

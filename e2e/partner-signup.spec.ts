@@ -129,3 +129,32 @@ test("un'agenzia appena registrata compare in Trova casa solo dopo l'attivazione
   await page.goto(results);
   await expect(page.getByText("Immobiliare Berica Prova").first()).toBeVisible();
 });
+
+test("chi accede con un account senza azienda capisce perché vede la registrazione e può uscire", async ({ page }) => {
+  const email = `senza.azienda.${Date.now()}@example.com`;
+  await page.goto("/accedi/azienda?next=/registrazione-partner");
+  await page.getByLabel(/^Nome e cognome/).fill("Anna Bianchi");
+  await page.getByRole("textbox", { name: /^Email/ }).fill(email);
+  await page.getByLabel(/^Password/).fill("password-di-prova-2026");
+  await page.getByLabel(/^Accetto i termini/).check();
+  await page.getByRole("button", { name: "Continua con i dati dell'attività" }).click();
+  await confirmEmail(page);
+  await expect(page).toHaveURL(/\/registrazione-partner$/);
+  await page.getByRole("button", { name: "Esci" }).click();
+  await expect(page).toHaveURL(/\/accedi\/azienda$/);
+
+  // Di nuovo dentro con "Accedi": avviso chiaro, e si esce anche tornando dalla Home con "Area aziende".
+  await page.getByRole("textbox", { name: /^Email/ }).fill(email);
+  await page.getByLabel(/^Password/).fill("password-di-prova-2026");
+  await page.locator("form").getByRole("button", { name: "Accedi" }).click();
+  await expect(page.getByRole("heading", { name: "Il tuo account non ha ancora un'azienda" })).toBeVisible();
+  await page.goto("/");
+  await page.getByRole("link", { name: "Area aziende" }).first().click();
+  await expect(page).toHaveURL(/\/registrazione-partner$/);
+  await page.getByRole("button", { name: "Esci" }).click();
+  await expect(page).toHaveURL(/\/accedi\/azienda$/);
+
+  // Uscita vera: "Area aziende" mostra l'accesso, non più la registrazione.
+  await page.goto("/registrazione-partner");
+  await expect(page.getByRole("link", { name: "Crea account o accedi" })).toBeVisible();
+});
