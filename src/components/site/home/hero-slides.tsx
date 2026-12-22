@@ -48,6 +48,10 @@ export function HeroSlides({ slides, next, children }: { slides: HeroSlide[]; ne
 
   return (
     <>
+      {/* Il poster del primo video è l'elemento più grande della pagina (LCP): senza preload il browser lo scopre tardi. React lo sposta
+          nell'head. Deve stare qui, in un Client Component: in uno del server React lo mette tra i suggerimenti della pagina e il
+          prefetch della Home (il logo c'è ovunque) scaricherebbe la foto anche dalle altre pagine, con l'avviso "preloaded but not used". */}
+      <link rel="preload" as="image" href={slides[0].poster} fetchPriority="high" />
       <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden">
         {slides.map((s, i) => (
           <video
