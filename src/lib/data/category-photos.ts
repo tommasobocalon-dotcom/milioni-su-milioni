@@ -76,11 +76,9 @@ export const ABOUT_PHOTOS = {
   },
 } satisfies Record<string, CategoryPhoto>;
 
-const PEXELS = { license: "Licenza Pexels", licenseUrl: "https://www.pexels.com/it-it/license/" };
-
 /**
- * Foto della pagina Come funziona. Apertura e 4 passi nostri (22/12/2026, stessa villa dei volantini), senza credito;
- * chiusura da Pexels (fonte in public/foto/come-funziona/credits.json), creditata nel footer.
+ * Foto della pagina Come funziona, tutte nostre (22/12/2026, stessa villa dei volantini), senza credito.
+ * Prima erano da Pexels: foto e crediti tolti.
  */
 export const HOW_PHOTOS = {
   hero: {
@@ -104,8 +102,7 @@ export const HOW_PHOTOS = {
     alt: "Foto divisa in due: a sinistra l'artigiano al telefono accanto al furgone, a destra la coppia davanti a casa che risponde in vivavoce",
   },
   newHome: {
-    src: "/foto/come-funziona/chiavi-casa.jpg",
-    alt: "Coppia distesa sul pavimento tra gli scatoloni con in mano le chiavi della casa nuova",
-    credit: { title: "Coppia con le chiavi della casa nuova tra gli scatoloni", author: "Vitaly Gariev", ...PEXELS, page: "https://www.pexels.com/it-it/foto/36729696/" },
+    src: "/foto/come-funziona/chiusura-villa-sera.jpg",
+    alt: "La villa la sera con le luci accese e una coppia seduta sui gradini della terrazza",
   },
 } satisfies Record<string, CategoryPhoto>;
