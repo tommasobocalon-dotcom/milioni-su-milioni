@@ -62,4 +62,10 @@ describe("toInvoiceRow", () => {
     const row = toInvoiceRow({ ...invoice, number: null, status: "draft", customer: { id: "cus_2" }, total_taxes: null, invoice_pdf: null } as never);
     expect(row).toMatchObject({ number: null, status: "draft", customerId: "cus_2", taxCents: 0, pdfUrl: null });
   });
+
+  it("riconosce la ricevuta da 0 € della prova gratuita, non il primo pagamento vero", () => {
+    const zero = { ...invoice, billing_reason: "subscription_create", total: 0, total_excluding_tax: 0, total_taxes: [] };
+    expect(toInvoiceRow(zero as never).trial).toBe(true);
+    expect(toInvoiceRow({ ...invoice, billing_reason: "subscription_create" } as never).trial).toBeUndefined();
+  });
 });

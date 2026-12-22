@@ -26,6 +26,8 @@ export type InvoiceRow = {
   pageUrl: string | null;
   /** Periodo coperto dall'abbonamento (righe con inizio e fine diversi); assente per i pacchetti pagati una volta. */
   period?: { start: Date; end: Date };
+  /** Ricevuta da 0 € dell'inizio della prova gratuita: la fattura vera arriva col primo addebito. */
+  trial?: boolean;
 };
 
 /** Periodo del piano dalle righe della fattura: la "data di scadenza" del PDF di Stripe è solo quella del pagamento. */
@@ -55,6 +57,7 @@ export function toInvoiceRow(inv: Stripe.Invoice): InvoiceRow {
     pdfUrl: inv.invoice_pdf ?? null,
     pageUrl: inv.hosted_invoice_url ?? null,
     period: coveredPeriod(inv.lines.data),
+    trial: inv.billing_reason === "subscription_create" && inv.total === 0 ? true : undefined,
   };
 }
 

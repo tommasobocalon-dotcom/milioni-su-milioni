@@ -233,7 +233,8 @@ export function InvoiceList({ rows, showPartner = true }: { rows: AdminInvoice[]
               </span>
               {i.period && (
                 <span className="text-caption font-semibold text-ink">
-                  Piano valido dal {dateOnly.format(i.period.start)} al {dateOnly.format(i.period.end)}
+                  {i.trial ? "Prova gratuita" : "Piano valido"} dal {dateOnly.format(i.period.start)} al {dateOnly.format(i.period.end)}
+                  {i.trial && ": la fattura vera arriva col primo addebito"}
                 </span>
               )}
             </span>

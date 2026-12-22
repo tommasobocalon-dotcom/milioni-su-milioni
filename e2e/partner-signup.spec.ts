@@ -161,3 +161,19 @@ test("chi accede con un account senza azienda capisce perché vede la registrazi
   await expect(page.getByRole("heading", { level: 1, name: "Area aziende" })).toBeVisible();
   await expect(page).toHaveURL(/\/accedi\/azienda$/);
 });
+
+test("i link a Termini e Informativa della casella si aprono anche con un blocca-popup", async ({ page }) => {
+  // Regola di Stands AdBlocker: annulla i link con target="_blank" che hanno un onclick, come quelli di next/link.
+  await page.addInitScript(() => {
+    document.addEventListener("click", (e) => {
+      const a = e.target as HTMLAnchorElement;
+      if (a.tagName === "A" && a.onclick && a.target === "_blank") e.preventDefault();
+    }, true);
+  });
+  await page.goto("/accedi/azienda?next=/registrazione-partner");
+  for (const [name, path] of [["termini e condizioni", "/termini"], ["Informativa privacy", "/privacy"]] as const) {
+    const popup = page.waitForEvent("popup");
+    await page.locator("label").getByRole("link", { name }).click();
+    await expect(await popup).toHaveURL(new RegExp(`${path}$`));
+  }
+});

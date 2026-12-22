@@ -60,9 +60,9 @@ async function PartnerDetail({ id }: { id: string }) {
           <VerificationPill status={p.verificationStatus} />
           <AccountStatusPill status={p.accountStatus} />
           {p.accountStatus === "active" && (
-            <Link href={p.publicPath} target="_blank" className="inline-flex items-center gap-1 text-body-s font-semibold text-primary hover:underline">
+            <a href={p.publicPath} target="_blank" className="inline-flex items-center gap-1 text-body-s font-semibold text-primary hover:underline">
               Scheda pubblica <ExternalLink className="size-4" aria-hidden />
-            </Link>
+            </a>
           )}
           {/* La vista mostra l'Area Partner come la vede il titolare: senza un account collegato non c'è niente da vedere. */}
           {p.members.length > 0 && (

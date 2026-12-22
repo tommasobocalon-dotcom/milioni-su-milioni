@@ -1,7 +1,6 @@
 "use client";
 
 import { startTransition, useActionState } from "react";
-import Link from "next/link";
 import { registerPartner, type SignupState } from "@/app/(pubblico)/registrazione-partner/actions";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
@@ -103,15 +102,16 @@ export function PartnerSignupForm({ categories, places }: { categories: OptionGr
       <div className="flex flex-col gap-4">
         <label className="flex items-start gap-3 text-body-s">
           <input type="checkbox" name="terms" required className="mt-0.5 size-5 shrink-0 accent-primary" {...invalid("terms")} />
+          {/* Link normali, non <Link>: vedi ButtonLink, alcuni blocca-popup fermano <Link> in una nuova scheda. */}
           <span>
             Accetto i{" "}
-            <Link href="/termini" target="_blank" className="font-semibold text-primary underline">
+            <a href="/termini" target="_blank" className="font-semibold text-primary underline">
               termini e condizioni
-            </Link>
+            </a>
             , comprese le regole per le aziende, e ho letto l&apos;
-            <Link href="/privacy" target="_blank" className="font-semibold text-primary underline">
+            <a href="/privacy" target="_blank" className="font-semibold text-primary underline">
               Informativa privacy
-            </Link>
+            </a>
             . GecoItalia mette solo in contatto e non risponde dei rapporti tra la mia azienda e i clienti. *
           </span>
         </label>

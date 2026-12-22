@@ -31,5 +31,9 @@ export function Button({ className, variant, size, ...props }: ComponentProps<"b
 }
 
 export function ButtonLink({ className, variant, size, ...props }: ComponentProps<typeof Link> & Variants) {
-  return <Link className={cn(buttonVariants({ variant, size }), className)} {...props} />;
+  const classes = cn(buttonVariants({ variant, size }), className);
+  // In una nuova scheda <a> e non <Link>: Link aggiunge un onclick, e alcuni blocca-popup (Stands AdBlocker) annullano
+  // i link con onclick e target="_blank" (22/12/2026).
+  if (props.target === "_blank" && typeof props.href === "string") return <a className={classes} href={props.href} target="_blank" aria-label={props["aria-label"]}>{props.children}</a>;
+  return <Link className={classes} {...props} />;
 }

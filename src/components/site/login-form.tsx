@@ -288,13 +288,13 @@ export function LoginForm({
               />
               <span>
                 Accetto i{" "}
-                <Link href="/termini" target="_blank" className="font-semibold text-primary underline">
+                <a href="/termini" target="_blank" className="font-semibold text-primary underline">
                   termini e condizioni
-                </Link>{" "}
+                </a>{" "}
                 e ho letto l&apos;
-                <Link href="/privacy" target="_blank" className="font-semibold text-primary underline">
+                <a href="/privacy" target="_blank" className="font-semibold text-primary underline">
                   Informativa privacy
-                </Link>
+                </a>
                 . GecoItalia mette solo in contatto clienti e aziende e non risponde dei rapporti tra loro. *
               </span>
             </label>

@@ -75,7 +75,7 @@ export function PlanPrice({ plan, yearly }: { plan: PromoPlan; yearly: boolean }
       </p>
       {promo && promo.giftHomeDays > 0 && (
         <p className="mt-3 flex items-center gap-2 rounded-md border border-promo bg-promo-soft px-3 py-2.5 text-body font-bold text-ink">
-          <Gift className="size-5 shrink-0 text-promo-ink" aria-hidden />+ {promo.giftHomeDays} giorni di logo in Home in regalo
+          <Gift className="size-5 shrink-0 text-promo-ink" aria-hidden />+ {promo.giftHomeDays} giorni di logo in Home in regalo, dal primo pagamento
         </p>
       )}
     </div>
