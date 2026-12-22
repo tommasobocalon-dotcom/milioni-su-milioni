@@ -8,8 +8,11 @@ type Step = { title: string; text: string; photo: CategoryPhoto };
 
 /**
  * Passi di "Come funziona" in una striscia orizzontale, sul modello dei siti Awwwards con lo scroll orizzontale:
- * da 1024px la sezione resta ferma e, scendendo con la pagina, la striscia delle foto scorre da destra a sinistra.
- * Sotto i 1024px, con "riduci movimento" o senza JavaScript è una normale striscia da scorrere col dito.
+ * da 1024px, con mouse o trackpad, la sezione resta ferma e, scendendo con la pagina, la striscia delle foto scorre
+ * da destra a sinistra. Sotto i 1024px, sugli schermi touch (iPad anche in orizzontale: lì lo scorrimento legato alla
+ * pagina andava a scatti e un trascinamento in diagonale muoveva le foto), con "riduci movimento" o senza JavaScript
+ * è una normale striscia da scorrere col dito. Dal tablet in su l'aggancio alle foto è "proximity": un dito un po' in
+ * diagonale mentre si scende non fa più saltare la striscia alla foto dopo.
  */
 export function ScrollSteps({ heading, steps }: { heading: React.ReactNode; steps: Step[] }) {
   const outer = useRef<HTMLDivElement>(null);
@@ -19,7 +22,9 @@ export function ScrollSteps({ heading, steps }: { heading: React.ReactNode; step
     const el = outer.current;
     const strip = track.current;
     if (!el || !strip) return;
-    const wide = window.matchMedia("(min-width: 1024px) and (prefers-reduced-motion: no-preference)");
+    const wide = window.matchMedia(
+      "(min-width: 1024px) and (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine)",
+    );
     let frame = 0;
 
     const layout = () => {
@@ -66,7 +71,7 @@ export function ScrollSteps({ heading, steps }: { heading: React.ReactNode; step
           ref={track}
           // Si scorre anche con le frecce della tastiera (WCAG 2.1.1).
           tabIndex={0}
-          className="flex snap-x snap-mandatory scroll-px-4 gap-5 overflow-x-auto px-4 pb-4 [scrollbar-width:none] will-change-transform sm:scroll-px-8 sm:px-8 lg:gap-8 lg:px-[max(2rem,calc((100vw-80rem)/2+2rem))] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary group-data-[pinned=true]/pin:overflow-visible group-data-[pinned=true]/pin:pb-0"
+          className="flex snap-x snap-mandatory scroll-px-4 gap-5 overflow-x-auto overscroll-x-contain px-4 pb-4 sm:snap-proximity [scrollbar-width:none] will-change-transform sm:scroll-px-8 sm:px-8 lg:gap-8 lg:px-[max(2rem,calc((100vw-80rem)/2+2rem))] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary group-data-[pinned=true]/pin:overflow-visible group-data-[pinned=true]/pin:pb-0"
         >
           {steps.map((s, i) => (
             <li key={s.title} className="flex w-[82vw] shrink-0 snap-start flex-col gap-5 sm:w-[24rem] lg:w-[30rem]">
