@@ -38,7 +38,7 @@ const STEPS = [
 /**
  * "Come funziona" rifatta sul modello delle pagine "how it works" dei siti Awwwards (novembre 2026): Venezia a tutto
  * schermo con il titolo grande, passi in una striscia di foto che scorre in orizzontale con la pagina, chiusura su foto
- * a tutta larghezza. Foto in HOW_PHOTOS (apertura e chiusura da Pexels, passi nostri). Classifica e sponsorizzati sono in /come-ordiniamo-i-risultati
+ * a tutta larghezza. Foto in HOW_PHOTOS (apertura e passi nostri, chiusura da Pexels). Classifica e sponsorizzati sono in /come-ordiniamo-i-risultati
  * (spostati il 15/11/2026: qui si parla solo a chi cerca).
  */
 export default function HowItWorksPage() {
@@ -51,7 +51,7 @@ export default function HowItWorksPage() {
           fill
           priority
           sizes="100vw"
-          className="hero-drift -z-10 object-cover"
+          className="hero-drift -z-10 object-cover object-[40%_50%]"
         />
         {/* Velatura per leggere il titolo sulla foto. */}
         <div

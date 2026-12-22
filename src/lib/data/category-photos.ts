@@ -79,14 +79,13 @@ export const ABOUT_PHOTOS = {
 const PEXELS = { license: "Licenza Pexels", licenseUrl: "https://www.pexels.com/it-it/license/" };
 
 /**
- * Foto della pagina Come funziona. Apertura e chiusura da Pexels (fonti in public/foto/come-funziona/credits.json),
- * creditate nel footer; le 4 dei passi sono nostre (22/12/2026, stessa villa dei volantini), senza credito.
+ * Foto della pagina Come funziona. Apertura e 4 passi nostri (22/12/2026, stessa villa dei volantini), senza credito;
+ * chiusura da Pexels (fonte in public/foto/come-funziona/credits.json), creditata nel footer.
  */
 export const HOW_PHOTOS = {
   hero: {
-    src: "/foto/come-funziona/verona.jpg",
-    alt: "Case colorate affacciate sull'Adige a Verona, con il campanile sullo sfondo",
-    credit: { title: "Case colorate sull'Adige a Verona", author: "Merve Türk", ...PEXELS, page: "https://www.pexels.com/it-it/foto/19158705/" },
+    src: "/foto/come-funziona/apertura-villa.jpg",
+    alt: "Coppia che cammina in giardino verso la villa e alza le chiavi di casa, al tramonto",
   },
   search: {
     src: "/foto/come-funziona/descrivi-divano.jpg",
@@ -101,7 +100,7 @@ export const HOW_PHOTOS = {
     alt: "Donna davanti alla porta di casa che conferma una richiesta dal telefono",
   },
   done: {
-    src: "/foto/come-funziona/richiamato-telefonata.jpg",
+    src: "/foto/come-funziona/richiamato-chiamata.jpg",
     alt: "Foto divisa in due: a sinistra la cliente al telefono davanti a casa, a destra l'artigiano accanto al furgone che la chiama",
   },
   newHome: {
