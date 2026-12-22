@@ -54,10 +54,10 @@ export const ABOUT_PHOTOS = {
     src: "/foto/chi-siamo/apertura-finestra.webp",
     alt: "Finestra con persiane verdi scrostate, edera sul muro e vasi di fiori gialli sul davanzale",
   },
-  // Foto del team (12/12/2026): nostra, quindi senza credito.
+  // Foto nostra (22/12/2026, Higgsfield ritoccata a mano), quindi senza credito.
   why: {
-    src: "/foto/chi-siamo/perche-portici.webp",
-    alt: "Via del centro storico di Treviso con portici e selciato, persone a passeggio davanti ai negozi",
+    src: "/foto/chi-siamo/perche-esistiamo-divano.jpg",
+    alt: "Coppia sul divano verde davanti a un tavolino pieno di biglietti da visita; sopra di loro una barra di ricerca con scritto gecoitalia.it",
   },
   businesses: {
     src: "/foto/chi-siamo/imprese-territorio.jpg",
