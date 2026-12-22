@@ -47,7 +47,7 @@ export const CATEGORY_PHOTOS: Record<string, CategoryPhoto> = {
   },
 };
 
-/** Foto della pagina Chi siamo, da Pexels (fonti in public/foto/chi-siamo/credits.json), creditate nel footer. */
+/** Foto della pagina Chi siamo, tutte nostre (22/12/2026), senza credito. Prima erano anche da Pexels: foto e crediti tolti. */
 export const ABOUT_PHOTOS = {
   // Foto nostra (22/12/2026, Higgsfield con il cartello riscritto a mano), quindi senza credito.
   hero: {
@@ -59,20 +59,18 @@ export const ABOUT_PHOTOS = {
     src: "/foto/chi-siamo/perche-esistiamo-divano.jpg",
     alt: "Coppia sul divano verde davanti a un tavolino pieno di biglietti da visita; sopra di loro una barra di ricerca con scritto gecoitalia.it",
   },
+  // Schede di "Che cosa facciamo": foto nostre (22/12/2026, Higgsfield, oggetti su bianco), senza credito.
   businesses: {
-    src: "/foto/chi-siamo/imprese-territorio.jpg",
-    alt: "Agente immobiliare con una giovane coppia, tutti con il casco, in un appartamento in ristrutturazione",
-    credit: { title: "Agente immobiliare e giovane coppia con i caschi", author: "Pavel Danilyuk", license: "Licenza Pexels", licenseUrl: "https://www.pexels.com/it-it/license/", page: "https://www.pexels.com/it-it/foto/abito-completo-coppia-persone-7937366/" },
+    src: "/foto/chi-siamo/cosa-imprese-attrezzi.jpg",
+    alt: "Gli attrezzi dei mestieri della casa in ordine su un tavolo bianco: chiavi di casa, metro e matita, chiave inglese, cercafase, pennello, cazzuola e un rotolo di disegni",
   },
   profile: {
-    src: "/foto/chi-siamo/perche.jpg",
-    alt: "Coppia che esamina la planimetria della casa da ristrutturare",
-    credit: { title: "Coppia che discute di planimetrie", author: "Tima Miroshnichenko", license: "Licenza Pexels", licenseUrl: "https://www.pexels.com/it-it/license/", page: "https://www.pexels.com/it-it/foto/uomo-coppia-donna-costruzione-6474498/" },
+    src: "/foto/chi-siamo/cosa-scheda-lavori.jpg",
+    alt: "Tablet con le foto dei lavori finiti, le stesse foto stampate, campioni di legno, piastrella e colore verde e un biglietto da visita su un tavolo bianco",
   },
-  // Foto fornita dal team (14/12/2026), senza credito.
   contact: {
-    src: "/foto/chi-siamo/primo-contatto-incontro.webp",
-    alt: "Professionista e cliente seduti a un tavolino di un bar che parlano davanti a un caffè",
+    src: "/foto/chi-siamo/cosa-contatto-agenda.jpg",
+    alt: "Telefono con la cover verde che squilla accanto a un'agenda aperta con 7 marzo, 13:30 cerchiato a matita e una tazzina di caffè",
   },
 } satisfies Record<string, CategoryPhoto>;
 
