@@ -163,7 +163,7 @@ Note:
 Manda a ogni persona:
 - il link https://gecoitalia.it;
 - il **suo** nome e la **sua** password (finestra del browser "Accedi");
-- per provare l'Area Partner: l'account di prova mostrato nella pagina **Accedi** (la password di prova la rimette il deploy finché il sito è protetto, vedi passo 1);
+- per provare l'Area Partner: ognuno registra una sua azienda di prova da **Area aziende** (l'account di esempio online non c'è più dal 22/12/2026);
 - per provare una richiesta di contatto: il codice compare a schermo, non serve una casella email vera.
 
 **Aggiungere o togliere una persona:** su Vercel modifica `SITE_ACCESS` (Settings → Environment Variables), poi **Deployments → ⋯ → Redeploy** sull'ultimo deploy. Le variabili cambiate valgono solo dopo un nuovo deploy.
@@ -322,7 +322,7 @@ tornano a funzionare. Se il progetto Supabase è nuovo, cambia l'indirizzo nelle
 ## Al lancio pubblico
 
 1. Togli `SITE_ACCESS` e `DEMO_MODE` da Vercel. Senza `SITE_ACCESS` le scorciatoie demo si spengono comunque da sole.
-2. Svuota i dati di esempio dal database. Dal 16/11/2026 il deploy non lancia più `npm run db:seed` (`vercel.json`), così le aziende di esempio non tornano dopo la pulizia. Su un database nuovo e vuoto il seed va lanciato una volta a mano, con `DATABASE_URL` di quel database: categorie, servizi e piani di partenza arrivano da lì.
+2. Dati di esempio e account di prova: già svuotati il 22/12/2026 (resta solo `info@gecoitalia.it`; categorie, servizi, comuni, zone e piani sono intatti). Se nel frattempo se ne creano altri, ripetere la pulizia. Dal 16/11/2026 il deploy non lancia più `npm run db:seed` (`vercel.json`), così le aziende di esempio non tornano dopo la pulizia. Su un database nuovo e vuoto il seed va lanciato una volta a mano, con `DATABASE_URL` di quel database: categorie, servizi e piani di partenza arrivano da lì.
 3. Prima del lancio servono anche RLS, rate limit e Turnstile, email con Brevo (vedi CLAUDE.md, "Da fare"). Per Stripe passa alle chiavi **live** e crea il webhook anche in modalità live.
 4. Privacy (dettagli in [ADEMPIMENTI-PRIVACY.md](ADEMPIMENTI-PRIVACY.md), rimandati dal cliente il 3/12/2026 a fine lavori sul sito):
    - verifica in due passaggi sugli account di Vercel (oggi spenta), Supabase, GitHub, Brevo, Stripe, Google Cloud, Cloudflare, Sentry, iubenda;
