@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { logoutBusiness } from "@/app/accedi/actions";
 import { MfaForm } from "@/components/site/mfa-form";
 import { userOfAreas } from "@/lib/auth/session";
 import { AuthShell } from "../auth-screen";
@@ -52,7 +51,7 @@ async function Step() {
             Non ora, torna all&apos;Area Partner
           </Link>
         )}
-        <form action={logoutBusiness}>
+        <form method="post" action="/accedi/esci?area=azienda">
           <button type="submit" className="font-semibold text-primary underline">
             Esci
           </button>

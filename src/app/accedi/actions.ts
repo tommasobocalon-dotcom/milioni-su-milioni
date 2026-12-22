@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { linkWithinHourlyLimit, SIGNUP_COOKIE, sendEmailVerificationLink, sendPasswordResetLink, sendVerificationEmail } from "@/lib/auth/email-links";
-import { currentClaims, destroySession, enterArea, getAnySessionUser, landingPathFor, userIsAdmin, type Audience } from "@/lib/auth/session";
+import { currentClaims, enterArea, getAnySessionUser, landingPathFor, userIsAdmin, type Audience } from "@/lib/auth/session";
 import { ipRateLimited } from "@/lib/security/ip-limit";
 import { logError } from "@/lib/domain/log";
 import { alertTeam } from "@/lib/notify";
@@ -149,18 +149,6 @@ export async function signUp(
     return {};
   });
   return { ok: true, email, ...dev };
-}
-
-/** Esce dall'accesso clienti (Area cliente). */
-export async function logout() {
-  await destroySession("client");
-  redirect("/accedi");
-}
-
-/** Esce dall'accesso aziende (Area Partner). */
-export async function logoutBusiness() {
-  await destroySession("business");
-  redirect("/accedi/azienda");
 }
 
 export type LinkResult = { ok: true; devLink?: string } | AuthResult;

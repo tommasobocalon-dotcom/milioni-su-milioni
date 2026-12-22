@@ -3,7 +3,6 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { and, desc, eq, isNotNull } from "drizzle-orm";
 import { LogOut } from "lucide-react";
-import { logout } from "@/app/accedi/actions";
 import { EmailVerifyBanner } from "@/components/site/email-verify-banner";
 import { DeleteAccountForm, RevokeMarketingButton } from "@/components/site/client-privacy";
 import { CookiePreferencesButton } from "@/components/site/consent";
@@ -64,7 +63,7 @@ async function ClientArea() {
           <h1 className="font-display text-h1">Ciao, {user.name}</h1>
           <p className="text-body-s text-ink-2">{user.email}</p>
         </div>
-        <form action={logout}>
+        <form method="post" action="/accedi/esci">
           <button className="inline-flex items-center gap-2 rounded-md px-3 py-2 text-body-s text-ink-2 hover:bg-muted">
             <LogOut className="size-4" aria-hidden /> Esci
           </button>

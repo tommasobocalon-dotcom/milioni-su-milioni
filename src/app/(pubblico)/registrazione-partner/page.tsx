@@ -4,7 +4,6 @@ import { eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { PartnerSignupForm, type OptionGroup } from "@/components/site/partner-signup-form";
-import { logoutBusiness } from "@/app/accedi/actions";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { userOfAreas } from "@/lib/auth/session";
 import { getCategories, getMunicipalities, getOpenProvinceCodes } from "@/lib/data/catalog";
@@ -107,7 +106,7 @@ async function SignupStep() {
             l&apos;hai già registrata con un&apos;altra email, esci e accedi con quella.
           </p>
         </div>
-        <form action={logoutBusiness}>
+        <form method="post" action="/accedi/esci?area=azienda">
           <Button variant="secondary">
             <LogOut aria-hidden /> Esci
           </Button>

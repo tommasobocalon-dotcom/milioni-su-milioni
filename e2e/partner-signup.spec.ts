@@ -154,7 +154,10 @@ test("chi accede con un account senza azienda capisce perché vede la registrazi
   await page.getByRole("button", { name: "Esci" }).click();
   await expect(page).toHaveURL(/\/accedi\/azienda$/);
 
-  // Uscita vera: "Area aziende" mostra l'accesso, non più la registrazione.
-  await page.goto("/registrazione-partner");
-  await expect(page.getByRole("link", { name: "Crea account o accedi" })).toBeVisible();
+  // Uscita vera: dalla Home "Area aziende" mostra l'accesso, non più la registrazione. Solo clic, senza page.goto:
+  // il rinvio di prima restava nella memoria del browser e una ricarica lo nasconderebbe.
+  await page.getByRole("link", { name: "GecoItalia, vai alla home" }).click();
+  await page.getByRole("link", { name: "Area aziende" }).first().click();
+  await expect(page.getByRole("heading", { level: 1, name: "Area aziende" })).toBeVisible();
+  await expect(page).toHaveURL(/\/accedi\/azienda$/);
 });

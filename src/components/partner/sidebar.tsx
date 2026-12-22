@@ -4,7 +4,6 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Building2, CreditCard, House, Images, Inbox, LifeBuoy, LogOut, Rocket, UserRound } from "lucide-react";
-import { logoutBusiness } from "@/app/accedi/actions";
 import { Wordmark } from "@/components/site/wordmark";
 import { cn } from "@/lib/utils";
 
@@ -61,7 +60,7 @@ export function PartnerSidebar({ bell, boostLock, suspended }: { bell: React.Rea
         <Wordmark className="text-xl text-on-brand" label="GecoItalia, sito pubblico" />
         <div className="flex items-center gap-1">
           {bell}
-          <form action={logoutBusiness} className="lg:hidden">
+          <form method="post" action="/accedi/esci?area=azienda" className="lg:hidden">
             <button className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-body-s text-on-brand-muted hover:text-on-brand">
               <LogOut className="size-4" aria-hidden /> Esci
             </button>
@@ -75,7 +74,7 @@ export function PartnerSidebar({ bell, boostLock, suspended }: { bell: React.Rea
         </Suspense>
       </nav>
       <div className="hidden p-4 lg:block">
-        <form action={logoutBusiness}>
+        <form method="post" action="/accedi/esci?area=azienda">
           <button className="inline-flex w-full items-center gap-2 rounded-md px-3 py-2 text-body-s text-on-brand-muted hover:bg-bosco-700 hover:text-on-brand">
             <LogOut className="size-4" aria-hidden /> Esci
           </button>
