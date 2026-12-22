@@ -49,10 +49,10 @@ export const CATEGORY_PHOTOS: Record<string, CategoryPhoto> = {
 
 /** Foto della pagina Chi siamo, da Pexels (fonti in public/foto/chi-siamo/credits.json), creditate nel footer. */
 export const ABOUT_PHOTOS = {
-  // Foto del team (12/12/2026): nostra, quindi senza credito.
+  // Foto nostra (22/12/2026, Higgsfield con il cartello riscritto a mano), quindi senza credito.
   hero: {
-    src: "/foto/chi-siamo/apertura-finestra.webp",
-    alt: "Finestra con persiane verdi scrostate, edera sul muro e vasi di fiori gialli sul davanzale",
+    src: "/foto/chi-siamo/apertura-vendesi.jpg",
+    alt: "Facciata bianca con persiane e porta verdi: un cartello VENDESI di un'agenzia immobiliare appeso alla finestra e un artigiano che monta la lampada accanto alla porta",
   },
   // Foto nostra (22/12/2026, Higgsfield ritoccata a mano), quindi senza credito.
   why: {
