@@ -70,8 +70,8 @@ export async function EntryBlocks({ id }: { id: string }) {
           <Block
             tone="sage"
             photo={{
-              src: "/foto/home/professionista-card.jpg",
-              alt: "Artigiano sorridente con il maglione verde sporco di cartongesso, i guanti da lavoro e un metro in mano, in un appartamento appena ristrutturato",
+              src: "/foto/home/professionisti-card-v2.jpg",
+              alt: "Artigiano che monta una finestra in una stanza in ristrutturazione",
             }}
             label="Tecnici e artigiani"
             title="Cerca professionisti"
@@ -83,8 +83,9 @@ export async function EntryBlocks({ id }: { id: string }) {
           <Block
             tone="sage"
             photo={{
-              src: "/foto/home/agente-immobiliare-card.jpg",
-              alt: "Agente immobiliare sorridente con la giacca verde, una cartellina e le chiavi di casa, in un appartamento luminoso",
+              src: "/foto/home/agenzia-card.jpg",
+              alt: "Agente immobiliare sorridente con il portatile sotto il braccio",
+              position: "object-[50%_15%]",
             }}
             label="Agenzie immobiliari"
             title="Cerca agenzie"
