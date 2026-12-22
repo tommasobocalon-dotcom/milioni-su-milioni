@@ -102,7 +102,7 @@ export const HOW_PHOTOS = {
     alt: "Foto divisa in due: a sinistra l'artigiano al telefono accanto al furgone, a destra la coppia davanti a casa che risponde in vivavoce",
   },
   newHome: {
-    src: "/foto/come-funziona/chiusura-canale.jpg",
-    alt: "Un canale tra case colorate con le persiane verdi e un ponte di pietra, la sera",
+    src: "/foto/come-funziona/chiusura-villa-sera.jpg",
+    alt: "La villa la sera con le luci accese e una coppia seduta sui gradini della terrazza",
   },
 } satisfies Record<string, CategoryPhoto>;
