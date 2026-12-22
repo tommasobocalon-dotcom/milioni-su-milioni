@@ -101,8 +101,8 @@ export const HOW_PHOTOS = {
     alt: "Donna davanti alla porta di casa che conferma una richiesta dal telefono",
   },
   done: {
-    src: "/foto/come-funziona/richiamato-elettricista.jpg",
-    alt: "Elettricista sulla scala che monta un lampadario sopra il tavolo, mentre la padrona di casa parla con lui",
+    src: "/foto/come-funziona/richiamato-telefonata.jpg",
+    alt: "Foto divisa in due: a sinistra la cliente al telefono davanti a casa, a destra l'artigiano accanto al furgone che la chiama",
   },
   newHome: {
     src: "/foto/come-funziona/chiavi-casa.jpg",
