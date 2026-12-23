@@ -4,6 +4,7 @@ import { BadgeCheck, Check, Inbox, PhoneCall, Search } from "lucide-react";
 import { PlanPicker, type PlanCard } from "@/components/site/pro/plan-picker";
 import { ButtonLink } from "@/components/ui/button";
 import { getFreePlanOpen, getPlansWithPromo } from "@/lib/data/plans";
+import { VERIFICATION_TIME } from "@/lib/domain/billing";
 import { FREE_LEADS } from "@/lib/domain/free-plan";
 import { REPORT_WINDOW_HOURS } from "@/lib/domain/lead-rules";
 import { planFeatures } from "@/lib/domain/plan-features";
@@ -53,8 +54,8 @@ const faq = (free: boolean) => [
   {
     q: "Quanto ci metto a partire?",
     a: free
-      ? "Pochi minuti: crei l'account, inserisci i dati dell'attività (partita IVA, codice SDI o PEC) e scegli se partire gratis o con un piano. La scheda compare quando il piano è attivo e abbiamo verificato i dati dell'azienda."
-      : "Pochi minuti: crei l'account, inserisci i dati dell'attività (partita IVA, codice SDI o PEC), scegli il piano e paghi. La scheda compare quando il pagamento è confermato e abbiamo verificato i dati dell'azienda.",
+      ? `La registrazione richiede pochi minuti: crei l'account, inserisci i dati dell'attività (partita IVA, codice SDI o PEC) e scegli se partire gratis o con un piano. Poi verifichiamo che i dati dell'azienda siano veri: servono ${VERIFICATION_TIME}. La scheda compare a verifica conclusa e con il piano attivo.`
+      : `La registrazione richiede pochi minuti: crei l'account, inserisci i dati dell'attività (partita IVA, codice SDI o PEC), scegli il piano e paghi. Poi verifichiamo che i dati dell'azienda siano veri: servono ${VERIFICATION_TIME}. La scheda compare a verifica conclusa e con il pagamento confermato.`,
   },
 ];
 

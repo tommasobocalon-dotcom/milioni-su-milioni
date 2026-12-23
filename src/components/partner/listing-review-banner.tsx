@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { requirePartner } from "@/lib/auth/session";
 import { asPartner } from "@/lib/db/tenant";
+import { VERIFICATION_TIME } from "@/lib/domain/billing";
 import { partners, subscriptions } from "@/lib/db/schema";
 
 /**
@@ -40,7 +41,7 @@ export async function ListingReviewBanner() {
     <div role="status" className="flex gap-3 rounded-lg border border-info bg-info-soft p-4 text-body-s text-ink">
       <ShieldCheck aria-hidden className="size-5 shrink-0 text-info" />
       <p>
-        <strong>La tua scheda è in verifica.</strong> Controlliamo partita IVA e sede dell&apos;azienda, poi la scheda compare nei risultati e
+        <strong>La tua scheda è in verifica.</strong> Controlliamo partita IVA e sede dell&apos;azienda: servono {VERIFICATION_TIME} dalla registrazione. Poi la scheda compare nei risultati e
         ricevi le richieste dei clienti. Nel frattempo puoi completare profilo, listino e lavori.
       </p>
     </div>

@@ -31,6 +31,9 @@ export function accountStatusFrom(statuses: SubscriptionStatus[]): SubscriptionS
   return PRIORITY.find((s) => statuses.includes(s))!;
 }
 
+/** Tempo promesso alle aziende per il controllo dei dati dopo la registrazione (indicazione del commercialista, 23/12/2026). */
+export const VERIFICATION_TIME = "1-2 giorni lavorativi";
+
 export type VerificationStatus = "pending" | "verified" | "rejected";
 
 /**

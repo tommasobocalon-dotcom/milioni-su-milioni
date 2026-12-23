@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { MediaCredits } from "@/components/site/credits";
 import { LegalDraft } from "@/components/site/legal-draft";
+import { VERIFICATION_TIME } from "@/lib/domain/billing";
 import { FREE_LEADS } from "@/lib/domain/free-plan";
 import { REPORT_REASONS, REPORT_WINDOW_HOURS } from "@/lib/domain/lead-rules";
 import { LEGAL_EMAIL, LEGAL_OWNER } from "@/lib/domain/legal";
@@ -128,7 +129,7 @@ export default function TermsPage() {
           "Per le aziende: registrazione e verifica",
           <ul key="registrazione">
             <li>Chi registra un&apos;azienda dichiara di avere il potere di rappresentarla e che i dati inseriti (partita IVA, sede, contatti, fatturazione) sono veri e aggiornati.</li>
-            <li>La scheda va online solo quando il piano è attivo e il nostro team ha verificato i dati. Possiamo chiedere documenti e rifiutare una registrazione con dati non verificabili.</li>
+            <li>La scheda va online solo quando il piano è attivo e il nostro team ha verificato i dati. La verifica richiede di norma {VERIFICATION_TIME} dalla registrazione. Possiamo chiedere documenti e rifiutare una registrazione con dati non verificabili.</li>
             <li>Una partita IVA può avere una sola scheda. Se la tua azienda è già presente, scrivi all&apos;assistenza.</li>
             <li>La sede deve essere in una provincia in cui il servizio è attivo.</li>
           </ul>,

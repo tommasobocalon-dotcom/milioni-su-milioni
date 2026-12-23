@@ -6,6 +6,7 @@ import { LoginForm, type Audience } from "@/components/site/login-form";
 import { Wordmark } from "@/components/site/wordmark";
 import { getSessionUser, landingPathFor } from "@/lib/auth/session";
 import { getFreePlanOpen } from "@/lib/data/plans";
+import { VERIFICATION_TIME } from "@/lib/domain/billing";
 import { FREE_LEADS } from "@/lib/domain/free-plan";
 import { cn } from "@/lib/utils";
 
@@ -103,7 +104,7 @@ const SCREEN = {
   },
   business: {
     claim: "Richieste verificate dalla tua zona, senza intermediari.",
-    points: ["Ogni richiesta arriva già confermata dal cliente", "Richieste, abbonamento e sponsorizzazioni in un'unica area", "La scheda va online dopo la verifica dei dati dell'azienda"],
+    points: ["Ogni richiesta arriva già confermata dal cliente", "Richieste, abbonamento e sponsorizzazioni in un'unica area", `La scheda va online dopo la verifica dei dati dell'azienda: ${VERIFICATION_TIME}`],
     switchText: "Cerchi casa o un professionista?",
     switchLink: { href: "/accedi", label: "Vai all'accesso clienti" },
   },

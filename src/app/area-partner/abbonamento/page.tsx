@@ -15,6 +15,7 @@ import { changePromoUsed, pendingPlanChange, stripeConfigured } from "@/lib/bill
 import { getFreePlanUsage, getSubscription, hadFreePlan } from "@/lib/data/partner-area";
 import { getPlansWithPromo } from "@/lib/data/plans";
 import { demoMode } from "@/lib/demo-mode";
+import { VERIFICATION_TIME } from "@/lib/domain/billing";
 import { FREE_LEADS, freePlanOpen } from "@/lib/domain/free-plan";
 import { changePromo, launchDate, planPromo } from "@/lib/domain/offers";
 import { planFeatures } from "@/lib/domain/plan-features";
@@ -143,8 +144,8 @@ async function Subscription({
         {teamSuspension}
         {welcome && (
           <p role="status" className="rounded-lg bg-subtle p-4 text-body-s">
-            <strong>Scheda creata.</strong> Ultimo passo: {free ? "parti gratis o scegli un piano" : "scegli il piano"}. La scheda compare nei
-            risultati quando il piano è attivo e abbiamo verificato i dati dell&apos;azienda.
+            <strong>Scheda creata.</strong> Ultimo passo: {free ? "parti gratis o scegli un piano" : "scegli il piano"}. Intanto verifichiamo i
+            dati dell&apos;azienda: servono {VERIFICATION_TIME}. La scheda compare nei risultati a verifica conclusa e con il piano attivo.
           </p>
         )}
         {!notice && !welcome && (

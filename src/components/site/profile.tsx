@@ -20,6 +20,7 @@ import {
 } from "@/lib/domain/format";
 import { ProjectPhotos } from "@/components/site/project-photos";
 import { cn } from "@/lib/utils";
+import { VERIFICATION_TIME } from "@/lib/domain/billing";
 import { videoEmbedUrl } from "@/lib/domain/extras";
 import { contractBadge, isMonthlyContract } from "@/lib/domain/property-contract";
 
@@ -36,7 +37,7 @@ export function ProfilePreviewNotice({ suspended }: { suspended: boolean }) {
         </>
       ) : (
         <>
-          <strong>Anteprima:</strong> la tua scheda non è ancora visibile ai clienti. Va online dopo la verifica del team e con il piano attivo.{" "}
+          <strong>Anteprima:</strong> la tua scheda non è ancora visibile ai clienti. Va online dopo la verifica del team ({VERIFICATION_TIME}) e con il piano attivo.{" "}
           <Link href="/area-partner" className="font-semibold text-primary underline">
             Torna all&apos;Area Partner
           </Link>

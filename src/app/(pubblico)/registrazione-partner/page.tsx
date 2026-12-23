@@ -7,6 +7,7 @@ import { PartnerSignupForm, type OptionGroup } from "@/components/site/partner-s
 import { Button, ButtonLink } from "@/components/ui/button";
 import { userOfAreas } from "@/lib/auth/session";
 import { getCategories, getMunicipalities, getOpenProvinceCodes } from "@/lib/data/catalog";
+import { VERIFICATION_TIME } from "@/lib/domain/billing";
 import { isProvinceOpen } from "@/lib/domain/open-areas";
 import { db } from "@/lib/db/client";
 import { partnerMembers } from "@/lib/db/schema";
@@ -48,7 +49,11 @@ export default function PartnerSignupPage() {
         <p className="caps-label text-ink-2">Registrazione partner</p>
         <h1 className="font-display text-h1">Porta la tua attività su GecoItalia</h1>
         <p className="text-body text-ink-2">
-          Pochi dati per creare la scheda, poi scegli il piano. La scheda compare nei risultati quando il piano è attivo e abbiamo verificato i dati dell&apos;azienda.
+          Pochi dati per creare la scheda, poi scegli il piano.
+        </p>
+        <p className="rounded-lg bg-subtle p-4 text-body-s">
+          <strong>Attivazione in {VERIFICATION_TIME}.</strong> Dopo la registrazione controlliamo che i dati dell&apos;azienda siano veri. La scheda compare nei
+          risultati a verifica conclusa e con il piano attivo.
         </p>
       </div>
       <Suspense fallback={<Steps current={0} />}>
