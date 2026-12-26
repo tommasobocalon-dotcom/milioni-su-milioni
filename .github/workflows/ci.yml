@@ -54,6 +54,13 @@ jobs:
       - name: Build di produzione
         run: npm run build
 
+      # Sul computer stanno in .env.local, che qui non c'è: senza, il sito dei test non apre nessuna sessione e ogni test
+      # che deve entrare fallisce. Sono le chiavi dimostrative della CLI, non segreti. L'indirizzo lo dà playwright.config.ts.
+      - name: Chiavi di Supabase in locale
+        run: |
+          npx --yes supabase status --workdir supabase-e2e -o json | sed -n '/{/,$p' \
+            | jq -er '"NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=\(.PUBLISHABLE_KEY // error)", "SUPABASE_SECRET_KEY=\(.SECRET_KEY // error)"' >> "$GITHUB_ENV"
+
       - name: Test end-to-end
         run: npx playwright test
         env:

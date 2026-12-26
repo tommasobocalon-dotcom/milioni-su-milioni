@@ -16,3 +16,11 @@ In questo progetto lavori insieme a Claude: Claude coordina, tu esegui i compiti
 - Non toccare file condivisi (package.json, package-lock.json, next.config.ts, tsconfig.json, drizzle/, configurazioni di build) se il compito non lo chiede esplicitamente.
 - Non aprire, copiare né riportare il contenuto dei file `.env*`: contengono chiavi e password.
 - Se esiste .coordinamento/PIANO.md, non lavorare sui file assegnati a Claude o ad altri compiti in corso.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

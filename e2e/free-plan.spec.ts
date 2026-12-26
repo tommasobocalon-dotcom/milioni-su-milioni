@@ -76,7 +76,8 @@ test("un'azienda parte gratis e alla 3ª richiesta sparisce dai risultati con l'
 
   // La 3ª arriva dal sito, confermata con il codice.
   const client = await browser.newPage();
-  await client.goto(`/richiesta/${slug}`);
+  // Pagina caricata del tutto: un clic prima che React sia pronto viene annullato e la scelta torna vuota.
+  await client.goto(`/richiesta/${slug}`, { waitUntil: "networkidle" });
   await client.getByLabel("Altro lavoro").check();
   await client.getByRole("button", { name: "Continua" }).click();
   await client.getByLabel("Tipo di immobile").selectOption("Appartamento");

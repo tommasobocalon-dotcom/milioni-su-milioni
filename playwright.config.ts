@@ -26,6 +26,9 @@ export default defineConfig({
   // I test condividono lo stesso database: uno alla volta.
   workers: 1,
   retries: 0,
+  // Su GitHub, se si rompe qualcosa di comune (es. l'accesso), ci si ferma con un errore e il rapporto invece di arrivare
+  // ai 30 minuti, dove la CI risulta solo "annullata".
+  maxFailures: process.env.CI ? 10 : 0,
   reporter: [["list"]],
   use: {
     // E2E_BASE_URL per provare una build di produzione su un'altra porta.
