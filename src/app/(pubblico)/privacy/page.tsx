@@ -52,8 +52,7 @@ export default function PrivacyPage() {
             <ul>
               <li>
                 <strong>Se invii una richiesta di contatto</strong>: nome, email, telefono, comune del lavoro, tipo di lavoro, risposte alle domande del modulo,
-                descrizione, tempi, fascia oraria in cui preferisci essere richiamato, le tue scelte sui consensi. Per confermare la richiesta ti mandiamo un codice via
-                email: lo salviamo solo in forma cifrata e scade dopo 10 minuti. Se rispondi all&apos;email &laquo;Com&apos;è andata?&raquo; salviamo anche se
+                descrizione, tempi, fascia oraria in cui preferisci essere richiamato, le tue scelte sui consensi. Per inviarla serve un account cliente con email confermata. Se rispondi all&apos;email &laquo;Com&apos;è andata?&raquo; salviamo anche se
                 l&apos;azienda ti ha richiamato. Ti chiediamo di non inserire nella descrizione del lavoro informazioni sensibili o relative alla salute
                 (per esempio patologie o disabilità). Se decidi comunque di inserirle perché necessarie al tipo di intervento richiesto, ci autorizzi
                 esplicitamente a trasmetterle all&apos;azienda che hai scelto, solo per permetterle di formulare il preventivo.
@@ -181,7 +180,6 @@ export default function PrivacyPage() {
           "Per quanto tempo li conserviamo",
           <>
             <ul>
-              <li>Codice di conferma della richiesta: 10 minuti.</li>
               <li>Link via email per confermare l&apos;indirizzo o cambiare password: valgono una volta sola e scadono dopo poco tempo.</li>
               <li>Sessione di accesso: 30 giorni, poi devi rientrare.</li>
               <li>Account: finché non lo elimini. Se lo elimini, cancelliamo nome ed email e togliamo dalle tue richieste nome, contatti, descrizione e risposte.</li>

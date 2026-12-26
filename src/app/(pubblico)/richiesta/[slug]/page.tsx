@@ -6,6 +6,7 @@ import { ArrowLeft } from "lucide-react";
 import { desc, eq } from "drizzle-orm";
 import { LeadWizard, type LeadClient } from "@/components/site/lead-wizard";
 import { TrackEvent } from "@/components/site/track-event";
+import { ButtonLink } from "@/components/ui/button";
 import { LogoPartner } from "@/components/ui/logo-partner";
 import { userOfAreas } from "@/lib/auth/session";
 import { getMunicipalities } from "@/lib/data/catalog";
@@ -36,6 +37,8 @@ export default function RequestPage({ params, searchParams }: PageProps<"/richie
 async function Request({ slug, service }: { slug: string; service?: string }) {
   const [ctx, places, client] = await Promise.all([getRequestContext(slug), getMunicipalities(), leadClient()]);
   if (!ctx || ctx.partner.accountStatus !== "active") notFound();
+  // Dopo l'accesso si torna qui, con lo stesso servizio già scelto.
+  const back = encodeURIComponent(`/richiesta/${slug}${service ? `?servizio=${encodeURIComponent(service)}` : ""}`);
   return (
     <div className="flex flex-col gap-6">
       <TrackEvent partnerId={ctx.partner.id} type="contact_click" />
@@ -44,7 +47,11 @@ async function Request({ slug, service }: { slug: string; service?: string }) {
       </Link>
       <h1 className="font-display text-h1">Richiedi un contatto a {ctx.partner.displayName}</h1>
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <LeadWizard ctx={ctx} places={places.map((p) => `${p.name} (${p.provinceCode})`)} initialServiceSlug={service} client={client} />
+        {client ? (
+          <LeadWizard ctx={ctx} places={places.map((p) => `${p.name} (${p.provinceCode})`)} initialServiceSlug={service} client={client} />
+        ) : (
+          <AccountNeeded partnerName={ctx.partner.displayName} back={back} />
+        )}
         <aside className="flex flex-col gap-4 self-start rounded-lg bg-subtle p-6">
           <div className="flex items-center gap-3">
             <LogoPartner name={ctx.partner.displayName} src={ctx.partner.logoUrl} size={48} />
@@ -64,6 +71,26 @@ async function Request({ slug, service }: { slug: string; service?: string }) {
             </p>
           </div>
         </aside>
+      </div>
+    </div>
+  );
+}
+
+/** Le richieste le invia solo chi ha un account cliente (cliente, 26/12/2026): lo stesso controllo è in submitLeadRequest. */
+function AccountNeeded({ partnerName, back }: { partnerName: string; back: string }) {
+  return (
+    <div className="flex flex-col gap-6 self-start rounded-lg border border-line bg-surface p-6 md:p-8">
+      <div className="flex flex-col gap-2">
+        <h2 className="font-display text-h2">Per inviare la richiesta serve un account</h2>
+        <p className="text-body text-ink-2">
+          È gratis e ti serve un minuto. Poi torni qui e compili la richiesta per {partnerName}. Nella tua area ritrovi tutte le richieste che hai inviato.
+        </p>
+      </div>
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <ButtonLink href={`/accedi?modo=registrati&next=${back}`}>Crea il tuo account</ButtonLink>
+        <ButtonLink href={`/accedi?next=${back}`} variant="secondary">
+          Ho già un account
+        </ButtonLink>
       </div>
     </div>
   );

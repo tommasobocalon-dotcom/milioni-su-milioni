@@ -109,7 +109,7 @@ export default function TermsPage() {
           <ul key="cerca">
             <li>Il servizio è gratuito e puoi inviare tutte le richieste che vuoi.</li>
             <li>
-              La richiesta arriva solo all&apos;azienda che scegli, dopo che l&apos;hai confermata con il codice via email. Scrivi dati veri e una richiesta reale: niente
+              Per inviare una richiesta serve un account cliente gratuito con email confermata. La richiesta arriva solo all&apos;azienda che scegli. Scrivi dati veri e una richiesta reale: niente
               spam, richieste a nome di altri o contenuti offensivi.
             </li>
             <li>

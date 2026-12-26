@@ -117,6 +117,11 @@ export function LoginForm({
   const [pending, start] = useTransition();
   const signup = mode === "signup";
   const copy = COPY[audience];
+  // Chi arriva da "Richiedi contatto" sa perché gli si chiede l'account e che poi torna alla richiesta.
+  const intro = next?.startsWith("/richiesta/")
+    ? signup ? "Ti serve per inviare la richiesta: un minuto e torni all'azienda che hai scelto." : "Accedi per inviare la richiesta all'azienda che hai scelto."
+    : copy[mode].text;
+  const googleQuery = new URLSearchParams({ ...(signup && accepted && { termini: "1" }), ...(next && { next }) }).toString();
   // Google solo per i clienti: le aziende entrano con email e password. Apple tolto dal modulo (28/11/2026): arriverà più avanti.
   const providers = audience === "client";
 
@@ -169,7 +174,7 @@ export function LoginForm({
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         <h1 className="font-display text-h1">{copy[mode].title}</h1>
-        <p className="text-body text-ink-2">{copy[mode].text}</p>
+        <p className="text-body text-ink-2">{intro}</p>
       </div>
       {notice}
       <div role="group" aria-label="Accedi o crea un account" className="grid grid-cols-2 gap-1 rounded-md bg-muted p-1">
@@ -199,7 +204,7 @@ export function LoginForm({
           {/* Link normali, non <Link>: le route /auth/* rimandano al sito del provider con una navigazione completa. */}
           <div className="flex flex-col gap-3">
             {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- route handler, non una pagina */}
-            <a href={signup && accepted ? "/auth/google?termini=1" : "/auth/google"} onClick={guardProvider} className={cn(providerLink, "border border-line bg-surface text-ink hover:bg-crema-100")}>
+            <a href={`/auth/google${googleQuery && `?${googleQuery}`}`} onClick={guardProvider} className={cn(providerLink, "border border-line bg-surface text-ink hover:bg-crema-100")}>
               <GoogleIcon /> Continua con Google
             </a>
           </div>

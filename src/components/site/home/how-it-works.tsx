@@ -25,7 +25,7 @@ const STEPS = [
   },
   {
     title: "Richiedi un contatto",
-    text: "Un modulo guidato in pochi passi. La confermi con un codice via email: niente richieste false.",
+    text: "Crei il tuo account gratis e compili un modulo guidato in pochi passi: niente richieste false.",
   },
   {
     title: "Vieni richiamato",
@@ -359,17 +359,7 @@ function ScreenRequest() {
         ))}
       </ul>
       <div className="mt-4 flex items-center gap-2.5 rounded-md bg-surface px-3 py-2.5 text-[11px] text-ink-2">
-        <span className="flex gap-1">
-          {["4", "8", "2", "", "", ""].map((d, i) => (
-            <span
-              key={i}
-              className="inline-flex h-6 w-4.5 items-center justify-center rounded-sm bg-page text-[12px] font-semibold text-ink"
-            >
-              {d}
-            </span>
-          ))}
-        </span>
-        Codice via email
+        <Check className="size-4 text-primary" /> Email confermata
       </div>
       <span className="mt-auto inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-brand text-[13px] font-semibold text-on-brand">
         Continua

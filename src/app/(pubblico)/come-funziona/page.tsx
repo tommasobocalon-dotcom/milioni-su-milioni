@@ -25,7 +25,7 @@ const STEPS = [
   },
   {
     title: "Richiedi un contatto",
-    text: "Rispondi a poche domande e conferma con il codice che ricevi via email.",
+    text: "Crea il tuo account gratis e rispondi a poche domande.",
     photo: HOW_PHOTOS.request,
   },
   {

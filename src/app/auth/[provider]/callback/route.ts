@@ -17,8 +17,11 @@ const LOGIN = "/accedi";
  * per entrare (serve anche il cookie dell'area). Se non vale, la sessione si chiude subito.
  */
 export async function GET(request: NextRequest, ctx: { params: Promise<{ provider: string }> }) {
-  // Il cookie del giro con Google vale una volta sola: via a ogni uscita.
-  const go = (path: string) => {
+  const [state, nonce, terms, nextRaw] = request.cookies.get(GOOGLE_COOKIE)?.value.split(".") ?? [];
+  const next = nextRaw ? Buffer.from(nextRaw, "base64url").toString() : undefined;
+  // Il cookie del giro con Google vale una volta sola: via a ogni uscita. Tornando al login la pagina richiesta resta.
+  const go = (to: string) => {
+    const path = next && to.startsWith(`${LOGIN}?`) ? `${to}&next=${encodeURIComponent(next)}` : to;
     const res = NextResponse.redirect(new URL(path, request.url), 303);
     res.cookies.delete({ name: GOOGLE_COOKIE, path: "/auth/google" });
     return res;
@@ -27,7 +30,6 @@ export async function GET(request: NextRequest, ctx: { params: Promise<{ provide
   const q = request.nextUrl.searchParams;
   if (q.get("error")) return go(`${LOGIN}?errore=google-${q.get("error") === "access_denied" ? "denied" : "token"}`);
   // Senza il cookie (altro browser, più di 10 minuti) o con uno state diverso il giro non è partito da qui.
-  const [state, nonce, terms] = request.cookies.get(GOOGLE_COOKIE)?.value.split(".") ?? [];
   const code = q.get("code");
   if (!code || !state || !nonce || q.get("state") !== state) return go(`${LOGIN}?errore=google-state`);
 
@@ -56,5 +58,5 @@ export async function GET(request: NextRequest, ctx: { params: Promise<{ provide
     return go(`${LOGIN}?${code === "terms" ? "modo=registrati&" : ""}errore=google-${code}`);
   }
   await enterArea("client", data.session.access_token, previous);
-  return go(await landingPathFor(data.user.id, "client"));
+  return go(await landingPathFor(data.user.id, "client", next));
 }

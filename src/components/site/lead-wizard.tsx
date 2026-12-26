@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Lock, ShieldCheck } from "lucide-react";
-import { resendLeadCode, submitLeadRequest, verifyLeadRequest } from "@/app/(pubblico)/richiesta/actions";
+import { ArrowLeft, ArrowRight, Lock } from "lucide-react";
+import { submitLeadRequest } from "@/app/(pubblico)/richiesta/actions";
 import { Turnstile, useTurnstile } from "@/components/site/turnstile";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
@@ -11,16 +11,16 @@ import type { RequestContext } from "@/lib/data/partners";
 import { AGENCY_REQUEST_TYPES, CALLBACK_SLOTS, OTHER_REQUEST, questionsFor, TIMINGS } from "@/lib/leads/options";
 import { cn } from "@/lib/utils";
 
-const STEPS = ["Tipo di richiesta", "Dettagli", "Luogo e tempi", "I tuoi contatti", "Verifica"];
+const STEPS = ["Tipo di richiesta", "Dettagli", "Luogo e tempi", "I tuoi contatti"];
 
-/** Cliente entrato dall'accesso clienti: contatti già scritti e niente codice se l'email resta quella dell'account. */
+/** Cliente entrato dall'accesso clienti: contatti già scritti, l'email è quella dell'account. */
 export type LeadClient = { name: string; email: string; phone: string };
 
 type Props = {
   ctx: RequestContext;
   places: string[];
   initialServiceSlug?: string;
-  client?: LeadClient | null;
+  client: LeadClient;
 };
 
 export function LeadWizard({ ctx, places, initialServiceSlug, client }: Props) {
@@ -35,20 +35,12 @@ export function LeadWizard({ ctx, places, initialServiceSlug, client }: Props) {
   const [municipality, setMunicipality] = useState("");
   const [timing, setTiming] = useState<(typeof TIMINGS)[number] | "">("");
   const [slot, setSlot] = useState<(typeof CALLBACK_SLOTS)[number] | "">("");
-  const [name, setName] = useState(client?.name ?? "");
-  const [email, setEmail] = useState(client?.email ?? "");
-  const [phone, setPhone] = useState(client?.phone ?? "");
-  // Stessa regola del server (normalizeEmail): con l'email dell'account la richiesta parte senza codice.
-  const trusted = !!client && email.trim().toLowerCase() === client.email.toLowerCase();
-  const steps = client ? STEPS.slice(0, 4) : STEPS;
+  const [name, setName] = useState(client.name);
+  const [phone, setPhone] = useState(client.phone);
   const [privacy, setPrivacy] = useState(false);
   const [marketing, setMarketing] = useState(false);
   const [website, setWebsite] = useState("");
   const turnstile = useTurnstile();
-  const [leadId, setLeadId] = useState<string | null>(null);
-  const [maskedEmail, setMaskedEmail] = useState("");
-  const [devCode, setDevCode] = useState<string | undefined>();
-  const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   // Campo da sistemare (per aria-invalid e per portarci il fuoco): l'errore sta in fondo, il campo può essere più in alto.
   const [invalidField, setInvalidField] = useState<string | null>(null);
@@ -90,7 +82,6 @@ export function LeadWizard({ ctx, places, initialServiceSlug, client }: Props) {
     }
     if (step === 3) {
       if (name.trim().length < 2) return fail("Scrivi nome e cognome", "name");
-      if (!/^\S+@\S+\.\S+$/.test(email.trim())) return fail("Controlla l'indirizzo email", "email");
       if (phone.replace(/\D/g, "").length < 6) return fail("Scrivi un numero di telefono valido", "phone");
       return submit();
     }
@@ -110,7 +101,6 @@ export function LeadWizard({ ctx, places, initialServiceSlug, client }: Props) {
         timing: timing as (typeof TIMINGS)[number],
         callbackSlot: slot as (typeof CALLBACK_SLOTS)[number],
         name,
-        email,
         phone,
         privacy: true,
         marketing,
@@ -127,31 +117,7 @@ export function LeadWizard({ ctx, places, initialServiceSlug, client }: Props) {
         else if (res.field) setInvalidField(res.field);
         return;
       }
-      if (res.confirmed) return router.push(`/richiesta/inviata/${res.leadId}`);
-      setLeadId(res.leadId);
-      setMaskedEmail(res.maskedEmail);
-      setDevCode(res.devCode);
-      setStep(4);
-    });
-  }
-
-  function verify() {
-    if (!leadId) return;
-    setError(null);
-    startTransition(async () => {
-      const res = await verifyLeadRequest(leadId, code);
-      if (!res.ok) return setError(res.error);
       router.push(`/richiesta/inviata/${res.leadId}`);
-    });
-  }
-
-  function resend() {
-    if (!leadId) return;
-    setError(null);
-    startTransition(async () => {
-      const res = await resendLeadCode(leadId);
-      if (!res.ok) return setError(res.error ?? "Non è stato possibile inviare un nuovo codice");
-      setDevCode(res.devCode);
     });
   }
 
@@ -159,10 +125,10 @@ export function LeadWizard({ ctx, places, initialServiceSlug, client }: Props) {
     <div className="flex flex-col gap-6 rounded-lg border border-line bg-surface p-6 md:p-8">
       <div className="flex flex-col gap-2">
         <p className="text-body-s text-ink-2">
-          Passo {step + 1} di {steps.length} · {steps[step]}
+          Passo {step + 1} di {STEPS.length} · {STEPS[step]}
         </p>
-        <ol className={cn("grid gap-1.5", client ? "grid-cols-4" : "grid-cols-5")} aria-hidden>
-          {steps.map((s, i) => (
+        <ol className="grid grid-cols-4 gap-1.5" aria-hidden>
+          {STEPS.map((s, i) => (
             <li key={s} className={cn("h-1.5 rounded-full", i <= step ? "bg-primary" : "bg-muted")} />
           ))}
         </ol>
@@ -175,7 +141,6 @@ export function LeadWizard({ ctx, places, initialServiceSlug, client }: Props) {
             "Raccontaci qualche dettaglio",
             "Dove e quando?",
             "Come possiamo ricontattarti?",
-            "Conferma la tua email",
           ][step]
         }
       </h2>
@@ -290,8 +255,8 @@ export function LeadWizard({ ctx, places, initialServiceSlug, client }: Props) {
           <Field label="Nome e cognome" htmlFor="name" required className="sm:col-span-2">
             <Input id="name" autoComplete="name" maxLength={80} aria-invalid={invalidField === "name" || undefined} value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
-          <Field label="Email" htmlFor="email" required help={trusted ? "È l'email del tuo account: niente codice da confermare" : "Ti mandiamo il codice per confermare la richiesta"}>
-            <Input id="email" type="email" autoComplete="email" maxLength={160} aria-invalid={invalidField === "email" || undefined} value={email} onChange={(e) => setEmail(e.target.value)} />
+          <Field label="Email" htmlFor="email" help="È l'email del tuo account">
+            <Input id="email" type="email" readOnly className="bg-subtle" value={client.email} />
           </Field>
           <Field label="Telefono" htmlFor="phone" required help="L'azienda ti richiama a questo numero">
             <Input id="phone" type="tel" autoComplete="tel" inputMode="tel" maxLength={25} aria-invalid={invalidField === "phone" || undefined} value={phone} onChange={(e) => setPhone(e.target.value)} />
@@ -325,40 +290,12 @@ export function LeadWizard({ ctx, places, initialServiceSlug, client }: Props) {
         </div>
       )}
 
-      {step === 4 && (
-        <div className="flex flex-col gap-4">
-          <p className="text-body">
-            Ti abbiamo inviato un&apos;email con un codice di 6 cifre all&apos;indirizzo <strong>{maskedEmail}</strong>. Solo le
-            richieste confermate arrivano ai professionisti: così niente spam, per te e per loro.
-          </p>
-          {devCode && (
-            <p className="rounded-md border border-dashed border-info bg-info-soft p-3 text-body-s text-info">
-              Ambiente di prova: le email non partono davvero. Il codice è <strong className="tracking-widest">{devCode}</strong>.
-            </p>
-          )}
-          <Field label="Codice ricevuto via email" htmlFor="code" required>
-            <Input
-              id="code"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={6}
-              className="max-w-48 text-center text-h3 tracking-[0.4em]"
-              value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-            />
-          </Field>
-          <button type="button" onClick={resend} disabled={pending} className="self-start text-body-s font-semibold text-primary underline">
-            Non hai ricevuto il codice? Invialo di nuovo
-          </button>
-        </div>
-      )}
-
       <p id="errore-richiesta" role="alert" aria-live="assertive" className={cn("text-body-s text-error", !error && "sr-only")}>
         {error}
       </p>
 
       <div className="flex items-center justify-between gap-3 border-t border-line pt-5">
-        {step > 0 && step < 4 ? (
+        {step > 0 ? (
           <Button type="button" variant="ghost" onClick={() => setStep((s) => s - 1)} disabled={pending}>
             <ArrowLeft aria-hidden /> Indietro
           </Button>
@@ -367,16 +304,10 @@ export function LeadWizard({ ctx, places, initialServiceSlug, client }: Props) {
             <Lock className="size-3.5" aria-hidden /> I tuoi dati vanno solo a {ctx.partner.displayName}
           </span>
         )}
-        {step < 4 ? (
-          <Button type="button" onClick={next} disabled={pending}>
-            {step === 3 ? (pending ? "Invio…" : trusted ? "Invia la richiesta" : "Invia e verifica") : "Continua"}
-            <ArrowRight aria-hidden />
-          </Button>
-        ) : (
-          <Button type="button" onClick={verify} disabled={pending || code.length !== 6}>
-            <ShieldCheck aria-hidden /> {pending ? "Verifica…" : "Conferma la richiesta"}
-          </Button>
-        )}
+        <Button type="button" onClick={next} disabled={pending}>
+          {step === 3 ? (pending ? "Invio…" : "Invia la richiesta") : "Continua"}
+          <ArrowRight aria-hidden />
+        </Button>
       </div>
     </div>
   );

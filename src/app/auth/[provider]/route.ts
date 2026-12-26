@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { GOOGLE_COOKIE, googleRedirectUri } from "@/lib/auth/google";
+import { safeNextPath } from "@/lib/domain/format";
 import { supabaseConfigured } from "@/lib/supabase/server";
 
 const LOGIN = "/accedi";
@@ -12,7 +13,7 @@ const LOGIN = "/accedi";
  * apre la sessione in Supabase con signInWithIdToken. `state` contro i link preparati da altri, `nonce` contro i token
  * riusati: tutti e due in un cookie di 10 minuti; a Google va l'impronta SHA-256 del nonce, a Supabase il nonce.
  * `?termini=1` arriva solo da "Crea account" con la spunta su Termini e informativa: va nel cookie, e senza quella un
- * account nuovo non nasce (acceptGoogleLogin).
+ * account nuovo non nasce (acceptGoogleLogin). Nel cookie va anche `next`, la pagina a cui tornare dopo l'accesso.
  */
 export async function GET(request: NextRequest, ctx: { params: Promise<{ provider: string }> }) {
   const { provider } = await ctx.params;
@@ -36,7 +37,8 @@ export async function GET(request: NextRequest, ctx: { params: Promise<{ provide
   }).toString();
   const res = NextResponse.redirect(url, 303);
   const terms = request.nextUrl.searchParams.get("termini") === "1" ? "1" : "0";
-  res.cookies.set(GOOGLE_COOKIE, `${state}.${nonce}.${terms}`, {
+  const next = safeNextPath(request.nextUrl.searchParams.get("next"))?.slice(0, 500) ?? "";
+  res.cookies.set(GOOGLE_COOKIE, `${state}.${nonce}.${terms}.${Buffer.from(next).toString("base64url")}`, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",

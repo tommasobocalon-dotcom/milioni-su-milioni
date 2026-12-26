@@ -3,7 +3,6 @@
 import { and, eq, gt, isNotNull, sql } from "drizzle-orm";
 import { updateTag } from "next/cache";
 import { z } from "zod";
-import { issueOtp, OTP_LIMITS, OtpRateLimitError, verifyOtp } from "@/lib/auth/otp-service";
 import { userOfAreas } from "@/lib/auth/session";
 import { ipRateLimited } from "@/lib/security/ip-limit";
 import { logError } from "@/lib/domain/log";
@@ -13,10 +12,10 @@ import { getRequestContext } from "@/lib/data/partners";
 import { db } from "@/lib/db/client";
 import { leads, municipalities, partnerMembers, partners, users } from "@/lib/db/schema";
 import { leadDetails, leadRecipients } from "@/lib/leads/notice";
-import { maskEmail, normalizeEmail, normalizeItalianPhone } from "@/lib/domain/otp";
+import { normalizeEmail, normalizeItalianPhone } from "@/lib/domain/otp";
 import { confirmLead, createPendingLead } from "@/lib/leads/service";
 import { AGENCY_REQUEST_TYPES, CALLBACK_SLOTS, OTHER_REQUEST, questionsFor, TIMINGS } from "@/lib/leads/options";
-import { alertTeam, DeliveryError, sendEmail, showDevCodes } from "@/lib/notify";
+import { sendEmail } from "@/lib/notify";
 
 const RequestSchema = z.object({
   partnerSlug: z.string().min(1).max(120),
@@ -28,7 +27,6 @@ const RequestSchema = z.object({
   timing: z.enum(TIMINGS, { error: "Dicci quando vorresti iniziare" }),
   callbackSlot: z.enum(CALLBACK_SLOTS, { error: "Scegli quando preferisci essere richiamato" }),
   name: z.string().trim().min(2, "Scrivi nome e cognome").max(80, "Nome e cognome: al massimo 80 caratteri"),
-  email: z.email("Controlla l'indirizzo email").max(160, "Controlla l'indirizzo email"),
   phone: z.string().trim().min(6, "Scrivi un numero di telefono valido").max(25, "Scrivi un numero di telefono valido"),
   privacy: z.literal(true, { error: "Serve il consenso per inviare la richiesta" }),
   marketing: z.boolean(),
@@ -40,10 +38,15 @@ const RequestSchema = z.object({
 
 export type LeadRequestInput = z.input<typeof RequestSchema>;
 
-export type SubmitResult =
-  | { ok: true; leadId: string; maskedEmail: string; devCode?: string; /** Già confermata: cliente entrato con la stessa email. */ confirmed?: boolean }
-  | { ok: false; error: string; field?: string };
+export type SubmitResult = { ok: true; leadId: string } | { ok: false; error: string; field?: string };
 
+/** Richieste per account: 3 in 10 minuti, 8 al giorno (PRD §5.5, antispam). */
+const LEAD_LIMITS = { perTenMinutes: 3, perDay: 8 };
+
+/**
+ * Le richieste le invia solo chi è entrato dall'accesso clienti con l'email confermata (cliente, 26/12/2026; prima
+ * bastava un codice via email). L'email è sempre quella dell'account, mai una scritta nel modulo.
+ */
 export async function submitLeadRequest(input: LeadRequestInput): Promise<SubmitResult> {
   const parsed = RequestSchema.safeParse(input);
   if (!parsed.success) {
@@ -51,6 +54,10 @@ export async function submitLeadRequest(input: LeadRequestInput): Promise<Submit
     return { ok: false, error: issue.message, field: String(issue.path[0] ?? "") };
   }
   const data = parsed.data;
+
+  const client = await userOfAreas(["client"]);
+  if (!client?.verifiedAt) return { ok: false, error: "Per inviare la richiesta devi entrare con il tuo account: ricarica la pagina e accedi." };
+  const email = normalizeEmail(client.email);
 
   if (await ipRateLimited("lead", 30, 15)) return { ok: false, error: "Troppe richieste da questo dispositivo. Riprova tra qualche minuto." };
   if (!(await turnstileOk(data.turnstileToken))) return { ok: false, error: TURNSTILE_ERROR };
@@ -84,12 +91,7 @@ export async function submitLeadRequest(input: LeadRequestInput): Promise<Submit
     answers.push({ key: q.key, label: q.label, value });
   }
 
-  const email = normalizeEmail(data.email);
-  // Cliente entrato dall'accesso clienti con questa email, già confermata: il codice non aggiunge niente.
-  const client = await userOfAreas(["client"]);
-  const trusted = !!client?.verifiedAt && normalizeEmail(client.email) === email;
-  // Senza codice manca il limite per email di issueOtp: stesso limite contando le richieste di quell'email.
-  if (trusted && (await tooManyLeads(email))) return { ok: false, error: "Hai inviato molte richieste: riprova tra qualche minuto." };
+  if (await tooManyLeads(email)) return { ok: false, error: "Hai inviato molte richieste: riprova tra qualche minuto." };
 
   const leadId = await createPendingLead({
     partnerId: ctx.partner.id,
@@ -108,20 +110,8 @@ export async function submitLeadRequest(input: LeadRequestInput): Promise<Submit
     marketingConsent: data.marketing,
   });
 
-  if (trusted) {
-    await deliverLead({ id: leadId, email, partnerName: ctx.partner.displayName });
-    return { ok: true, leadId, maskedEmail: maskEmail(email), confirmed: true };
-  }
-
-  try {
-    const { code } = await issueOtp({ purpose: "lead", channel: "email", target: email, leadId });
-    await sendCode(email, ctx.partner.displayName, code);
-    return { ok: true, leadId, maskedEmail: maskEmail(email), devCode: showDevCodes() ? code : undefined };
-  } catch (e) {
-    if (e instanceof OtpRateLimitError) return { ok: false, error: e.message };
-    if (e instanceof DeliveryError) return codeFailed(e);
-    throw e;
-  }
+  await deliverLead({ id: leadId, email, partnerName: ctx.partner.displayName });
+  return { ok: true, leadId };
 }
 
 async function tooManyLeads(email: string): Promise<boolean> {
@@ -133,24 +123,7 @@ async function tooManyLeads(email: string): Promise<boolean> {
     })
     .from(leads)
     .where(and(eq(leads.clientEmail, email), gt(leads.createdAt, new Date(now - 24 * 3600_000))));
-  return last10 >= OTP_LIMITS.perTenMinutes || last24 >= OTP_LIMITS.perDay;
-}
-
-/** Il codice di verifica della richiesta arriva per email (dal 14/11/2026 niente più SMS). */
-function sendCode(email: string, partnerName: string, code: string) {
-  return sendEmail(
-    email,
-    `Il tuo codice per la richiesta a ${partnerName}`,
-    `Il tuo codice per confermare la richiesta a ${partnerName} è ${code}. Scade tra 10 minuti.`,
-  );
-}
-
-const CODE_FAILED = "Non riusciamo a inviare l'email con il codice in questo momento. Riprova tra qualche minuto.";
-
-async function codeFailed(e: DeliveryError): Promise<{ ok: false; error: string }> {
-  logError("[codice] codice della richiesta non inviato:", e);
-  await alertTeam("Codice delle richieste non inviato", `Un cliente non ha ricevuto il codice per confermare la richiesta: ${e.message}\n\nControllare Brevo (chiave, dominio, limiti di invio).`);
-  return { ok: false, error: CODE_FAILED };
+  return last10 >= LEAD_LIMITS.perTenMinutes || last24 >= LEAD_LIMITS.perDay;
 }
 
 /** Le email dopo la conferma sono avvisi: se non partono la richiesta resta valida, si registra solo l'errore. */
@@ -162,33 +135,7 @@ async function bestEffort(what: string, send: Promise<void>) {
   }
 }
 
-async function pendingLead(leadId: string) {
-  if (!z.uuid().safeParse(leadId).success) return null;
-  const [lead] = await db
-    .select({ id: leads.id, email: leads.clientEmail, verifiedAt: leads.verifiedAt, partnerName: partners.displayName })
-    .from(leads)
-    .innerJoin(partners, eq(partners.id, leads.partnerId))
-    .where(eq(leads.id, leadId));
-  return lead ?? null;
-}
-
-export type VerifyResult = { ok: true; leadId: string } | { ok: false; error: string };
-
-export async function verifyLeadRequest(leadId: string, code: string): Promise<VerifyResult> {
-  const lead = await pendingLead(leadId);
-  if (!lead) return { ok: false, error: "Richiesta non trovata" };
-  if (!lead.verifiedAt) {
-    if (!/^\d{6}$/.test(code.trim())) return { ok: false, error: "Il codice è di 6 cifre" };
-    const check = await verifyOtp({ purpose: "lead", target: lead.email, code, leadId });
-    if (check === "wrong") return { ok: false, error: "Codice non corretto. Controlla l'email e riprova." };
-    if (check === "expired") return { ok: false, error: "Il codice è scaduto: chiedine uno nuovo." };
-    if (check === "locked") return { ok: false, error: "Troppi tentativi: chiedi un nuovo codice." };
-    await deliverLead(lead);
-  }
-  return { ok: true, leadId: lead.id };
-}
-
-/** Email confermata (codice o accesso clienti): la richiesta parte e avvisa azienda e cliente. */
+/** La richiesta parte e avvisa azienda e cliente. */
 async function deliverLead(lead: { id: string; email: string; partnerName: string }) {
   const { outcome, partnerId, freeEnded } = await confirmLead(lead.id);
   if (outcome !== "delivered") return;
@@ -201,20 +148,6 @@ async function deliverLead(lead: { id: string; email: string; partnerName: strin
       `Abbiamo inviato la tua richiesta a ${lead.partnerName}, che ti ricontatterà nella fascia oraria che hai indicato. Tra qualche giorno ti chiederemo com'è andata.`,
     ),
   );
-}
-
-export async function resendLeadCode(leadId: string): Promise<{ ok: boolean; error?: string; devCode?: string }> {
-  const lead = await pendingLead(leadId);
-  if (!lead || lead.verifiedAt) return { ok: false, error: "Richiesta già confermata o non trovata" };
-  try {
-    const { code } = await issueOtp({ purpose: "lead", channel: "email", target: lead.email, leadId });
-    await sendCode(lead.email, lead.partnerName, code);
-    return { ok: true, devCode: showDevCodes() ? code : undefined };
-  } catch (e) {
-    if (e instanceof OtpRateLimitError) return { ok: false, error: e.message };
-    if (e instanceof DeliveryError) return codeFailed(e);
-    throw e;
-  }
 }
 
 async function notifyPartner(partnerId: string, leadId: string, freeEnded = false) {

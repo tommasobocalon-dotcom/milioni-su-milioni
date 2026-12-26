@@ -3,7 +3,7 @@ import { ownIp } from "./client-ip";
 import postgres from "postgres";
 import { E2E_DATABASE_URL } from "../playwright.config";
 import { verifyPartner } from "./verify-partner";
-import { confirmEmail } from "./confirm-email";
+import { confirmEmail, signUpClient } from "./confirm-email";
 
 /**
  * Piano gratuito di lancio (soci, 15/11/2026; dal 21/11/2026 3 richieste in tutto): l'azienda parte gratis con il Base
@@ -74,8 +74,10 @@ test("un'azienda parte gratis e alla 3ª richiesta sparisce dai risultati con l'
               ${`gia.${i}.${stamp}@example.com`}, ${`+39347000${String(stamp).slice(-4)}${i}`}, true, 'quota', now(), now())`;
   }
 
-  // La 3ª arriva dal sito, confermata con il codice.
+  // La 3ª arriva dal sito, da un cliente con il suo account.
   const client = await browser.newPage();
+  await client.goto("/accedi?modo=registrati");
+  await signUpClient(client, "Cliente Terzo", clientEmail);
   // Pagina caricata del tutto: un clic prima che React sia pronto viene annullato e la scelta torna vuota.
   await client.goto(`/richiesta/${slug}`, { waitUntil: "networkidle" });
   await client.getByLabel("Altro lavoro").check();
@@ -87,14 +89,10 @@ test("un'azienda parte gratis e alla 3ª richiesta sparisce dai risultati con l'
   await client.getByLabel("Entro 3 mesi").check();
   await client.getByLabel("Qualsiasi orario").check();
   await client.getByRole("button", { name: "Continua" }).click();
-  await client.getByLabel("Nome e cognome").fill("Cliente Terzo");
-  await client.getByRole("textbox", { name: /^Email/ }).fill(clientEmail);
+  await expect(client.getByRole("textbox", { name: /^Email/ })).toHaveValue(clientEmail);
   await client.getByLabel("Telefono").fill(`347 ${Math.floor(1_000_000 + Math.random() * 8_999_999)}`);
   await client.getByRole("checkbox").first().check();
-  await client.getByRole("button", { name: "Invia e verifica" }).click();
-  const code = await client.getByText(/Il codice è/).locator("strong").innerText();
-  await client.getByLabel("Codice ricevuto via email").fill(code);
-  await client.getByRole("button", { name: "Conferma la richiesta" }).click();
+  await client.getByRole("button", { name: "Invia la richiesta" }).click();
   // La 3ª chiude il gratuito e svuota la cache del catalogo (updateTag): con `next dev` sotto carico (CI, Supabase in
   // Docker) la risposta supera i 5 secondi di default. Stesso margine di admin.spec.ts.
   await expect(client.getByRole("heading", { name: "Richiesta inviata!" })).toBeVisible({ timeout: 15_000 });

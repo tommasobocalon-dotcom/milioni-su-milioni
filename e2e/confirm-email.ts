@@ -20,3 +20,13 @@ export async function openConfirmation(page: Page, link: string) {
   await page.getByRole("button", { name: "Conferma ed entra" }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/accedi/conferma-email"));
 }
+
+/** Dalla scheda "Crea account" già aperta (?modo=registrati): iscrive un cliente, conferma l'email ed entra. */
+export async function signUpClient(page: Page, name: string, email: string) {
+  await page.getByLabel(/^Nome e cognome/).fill(name);
+  await page.getByRole("textbox", { name: /^Email/ }).fill(email);
+  await page.getByLabel(/^Password/).fill("password di prova 1");
+  await page.getByLabel(/^Accetto i termini/).check();
+  await page.getByRole("button", { name: "Crea il tuo account" }).click();
+  await confirmEmail(page);
+}

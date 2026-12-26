@@ -35,7 +35,7 @@ const WHAT_WE_DO = [
 const STEPS = [
   { title: "Descrivi cosa ti serve", text: "Scrivi il lavoro o il servizio che cerchi e il comune o la provincia in cui si trova la casa." },
   { title: "Scegli l'impresa", text: "Guarda le schede delle imprese che lavorano in quella zona e scegli quella che fa per te." },
-  { title: "Invia la richiesta", text: "Compila la richiesta di contatto e confermala con il codice che ti arriva via email." },
+  { title: "Invia la richiesta", text: "Crea il tuo account gratis e compila la richiesta di contatto." },
   { title: "Vieni ricontattato", text: "L'impresa ti richiama nella fascia oraria che hai indicato nella richiesta." },
 ];
 
@@ -43,7 +43,7 @@ const COMMITMENTS: { icon: LucideIcon; title: string; body: ReactNode }[] = [
   {
     icon: ShieldCheck,
     title: "Richieste autentiche",
-    body: "Ogni richiesta di contatto è confermata con un codice via email: così le imprese ricevono solo richieste vere e possono risponderti con attenzione.",
+    body: "Le richieste di contatto le invia solo chi ha un account con email confermata: così le imprese ricevono solo richieste vere e possono risponderti con attenzione.",
   },
   {
     icon: Scale,

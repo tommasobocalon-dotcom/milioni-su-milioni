@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 
 const STEPS = [
   { icon: Search, title: "Il cliente ti trova", text: "Cerca il lavoro e il comune e vede la tua scheda con prezzi indicativi e foto dei lavori." },
-  { icon: BadgeCheck, title: "Conferma la richiesta", text: "Prima di inviartela conferma la richiesta con un codice che riceve via email." },
+  { icon: BadgeCheck, title: "Ti invia la richiesta", text: "Può scriverti solo chi ha un account con email confermata: niente richieste anonime." },
   { icon: Inbox, title: "Ricevi la richiesta", text: "Per email e nell'Area aziende: che lavoro, dove, quando e a che ora chiamarlo." },
   { icon: PhoneCall, title: "Lo chiami tu", text: "Nella fascia oraria che ha scelto, quando sai già cosa gli serve." },
 ];
