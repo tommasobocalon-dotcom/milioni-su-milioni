@@ -3,6 +3,11 @@
 /* La ricerca della hero è uscita dallo schermo: la navbar mostra quella compatta (HeroSearchWatcher). */
 @custom-variant hero-search-hidden (:root[data-hero-search="hidden"] &);
 /*
+ * Navbar trasparente sopra la hero della Home, finché la pagina non scorre. Solo CSS, così è giusta già nell'HTML del server.
+ * Cambiando pagina Next tiene la Home nel DOM con display:none sui figli di <main>: quella nascosta non conta.
+ */
+@custom-variant over-hero (:root:has(main > [data-hero]:not([style*="display"])) &:is([data-scrolled="false"], [data-scrolled="false"] *));
+/*
  * Token del brand, dal file Figma "Piattaforma Casa & Professionisti — Bozza UI" (pagina Fondamenta)
  * e dal PRD §11.1. Usare i token semantici (page, surface, ink, primary…) nei componenti.
  * Mai testo bianco su salvia-500 (contrasto 2,6:1).
@@ -146,9 +151,6 @@
   .hero-rise {
     animation: hero-rise 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
-  .hero-bob {
-    animation: hero-bob 2.4s ease-in-out infinite;
-  }
   /* Foto di apertura di Come funziona: si avvicina piano mentre la pagina scorre. */
   @supports (animation-timeline: scroll()) {
     .hero-drift {
@@ -214,11 +216,6 @@
 @keyframes hero-drift {
   from { transform: scale(1.02); }
   to { transform: scale(1.12); }
-}
-
-@keyframes hero-bob {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(6px); }
 }
 
 @keyframes phone-caret {

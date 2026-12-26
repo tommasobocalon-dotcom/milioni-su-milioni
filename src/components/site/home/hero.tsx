@@ -1,4 +1,3 @@
-import { Lock } from "lucide-react";
 import { getMunicipalities } from "@/lib/data/catalog";
 import { HERO_SLIDES } from "@/lib/data/home-content";
 import { HeroSearchWatcher } from "@/components/site/header-client";
@@ -6,50 +5,46 @@ import { HeroSearchForm } from "./hero-search-form";
 import { HeroSlides } from "./hero-slides";
 
 /**
- * Hero sul modello di Thumbtack: video a tutto schermo, titolo grande, ricerca in una scheda bianca,
- * riga di fiducia. Niente numeri di partner: all'inizio sono pochi (soci, 15/11/2026). La ricerca porta a /cerca come prima (PRD §5.1).
+ * Hero della Home (cliente, 26/12/2026, ispirata a lionard.com): video a tutto schermo anche sotto la navbar trasparente,
+ * titolo grande al centro in alto, ricerca in fondo. Niente numeri di partner: all'inizio sono pochi (soci, 15/11/2026).
+ * La ricerca porta a /cerca (PRD §5.1). `data-hero` rende trasparente la navbar (variante over-hero in globals.css).
  */
-export async function Hero({ next }: { next: string }) {
+export async function Hero() {
   const places = await getMunicipalities();
 
   return (
     <section
+      data-hero
       aria-labelledby="hero-titolo"
-      className="relative isolate flex min-h-dvh md:min-h-[calc(100dvh-72px)] flex-col overflow-hidden bg-black text-on-brand"
+      className="relative isolate -mt-[72px] flex min-h-dvh flex-col overflow-hidden bg-black text-on-brand"
     >
-      <HeroSlides slides={HERO_SLIDES} next={next}>
-        <div className="relative z-10 mx-auto flex w-full max-w-[946px] flex-1 flex-col justify-center px-4 py-10 min-[482px]:px-8 md:py-0 min-[1011px]:px-0">
-          <div className="flex max-w-[600px] flex-col min-[482px]:max-w-[588px]">
+      <HeroSlides slides={HERO_SLIDES}>
+        <div className="relative z-10 flex w-full flex-1 flex-col justify-between gap-[min(3rem,6dvh)] px-4 pt-[calc(72px+min(7dvh,4.5rem))] pb-16 sm:pb-12 md:px-8">
+          <div className="text-center">
+            {/* Oltre 1920 px titolo, testo e ricerca crescono con lo schermo (vw), altrimenti sui monitor grandi sembrano minuscoli. */}
+            {/* Sempre su due righe (cliente, 23/11/2026): il titolo si stringe con lo schermo invece di andare a capo a caso. */}
             <h1
               id="hero-titolo"
-              className="hero-rise font-display text-[min(3.5rem,calc((100vw-2rem)/11))] [font-variation-settings:'wght'_500] leading-[1.05] tracking-[-0.025em]"
+              className="hero-rise font-display text-[min(max(6.5rem,5.4vw),calc((100vw-2rem)/10.5),13dvh)] [font-variation-settings:'wght'_400] leading-none tracking-[-0.04em] [word-spacing:0.05em]"
             >
-              {/* Sempre su due righe (cliente, 23/11/2026): sul telefono il titolo si stringe con lo schermo invece di andare a capo a caso. */}
               <span className="block whitespace-nowrap">Per ogni immobile</span>
               <span className="block whitespace-nowrap">il suo professionista.</span>
             </h1>
-            {/* Sempre su due righe (cliente, 20/11/2026): sul telefono il testo si stringe con lo schermo, fino a 16 px. */}
-            <p className="hero-rise mt-4 mb-6 text-[min(1rem,calc((100vw-2rem)/24))] leading-[1.3] font-normal [animation-delay:80ms]">
-              <span className="block whitespace-nowrap">Agenzie immobiliari, tecnici e artigiani del Veneto,</span>
-              <span className="block whitespace-nowrap">per lavori grandi e piccoli: tutto in un posto solo.</span>
+            <p className="hero-rise mx-auto mt-5 max-w-[21rem] text-body text-balance [animation-delay:80ms] sm:max-w-none md:mt-[min(1.75rem,3dvh)] md:text-[max(1.3125rem,1.1vw)] md:leading-[1.4]">
+              Agenzie immobiliari, tecnici e artigiani del Veneto, per lavori grandi e piccoli.
             </p>
-
-            <HeroSearchForm>
-              <datalist id="comuni-veneto">
-                {places.map((p) => (
-                  <option key={p.id} value={`${p.name} (${p.provinceCode})`} />
-                ))}
-                {/* Le frazioni più cercate ("Mestre"): findPlace le riconosce già, qui compaiono anche tra i suggerimenti. */}
-                {places.flatMap((p) => p.aliases.map((a) => <option key={`${p.id}-${a}`} value={`${a} (${p.provinceCode})`} />))}
-              </datalist>
-            </HeroSearchForm>
-
-            <p className="hero-rise mt-[18px] flex items-center gap-2 text-body-s [animation-delay:240ms]">
-              <Lock className="size-[18px] shrink-0" aria-hidden />
-              Nessuna chiamata finché non sei tu a chiederla.
-            </p>
-            <HeroSearchWatcher />
           </div>
+
+          <HeroSearchForm>
+            <datalist id="comuni-veneto">
+              {places.map((p) => (
+                <option key={p.id} value={`${p.name} (${p.provinceCode})`} />
+              ))}
+              {/* Le frazioni più cercate ("Mestre"): findPlace le riconosce già, qui compaiono anche tra i suggerimenti. */}
+              {places.flatMap((p) => p.aliases.map((a) => <option key={`${p.id}-${a}`} value={`${a} (${p.provinceCode})`} />))}
+            </datalist>
+          </HeroSearchForm>
+          <HeroSearchWatcher />
         </div>
       </HeroSlides>
     </section>

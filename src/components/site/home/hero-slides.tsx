@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, Pause, Play } from "lucide-react";
+import { Pause, Play } from "lucide-react";
 import type { HeroSlide } from "@/lib/data/home-content";
 import { useReducedMotion } from "@/lib/hooks/use-reduced-motion";
 import { cn } from "@/lib/utils";
@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
  * Video a tutto schermo dietro la hero: uno dopo l'altro in dissolvenza, in loop se è uno solo.
  * Fermi (si vede il poster) con "riduci movimento" e con il pulsante pausa (WCAG 2.2.2).
  */
-export function HeroSlides({ slides, next, children }: { slides: HeroSlide[]; next: string; children: React.ReactNode }) {
+export function HeroSlides({ slides, children }: { slides: HeroSlide[]; children: React.ReactNode }) {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   // Autoplay bloccato dal browser (risparmio energetico, browser dentro le app): si riparte al primo tocco.
@@ -73,19 +73,12 @@ export function HeroSlides({ slides, next, children }: { slides: HeroSlide[]; ne
             )}
           />
         ))}
-        {/* Velo nero (non verde) solo dove serve leggere il testo bianco: l'unico gradiente ammesso. */}
-        <div className="absolute inset-0 bg-black/40 md:bg-[linear-gradient(90deg,rgb(0_0_0/0.55)_0%,rgb(0_0_0/0.3)_50%,rgb(0_0_0/0)_100%)]" /> {/* taste-skill-ignore: velo sul video */}
+        {/* Velo nero (non verde), più scuro dietro titolo e ricerca, per leggere il testo bianco: l'unico gradiente ammesso. */}
+        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgb(0_0_0/0.58)_0%,rgb(0_0_0/0.45)_40%,rgb(0_0_0/0.68)_65%,rgb(0_0_0/0.72)_100%)] sm:bg-[linear-gradient(180deg,rgb(0_0_0/0.58)_0%,rgb(0_0_0/0.52)_45%,rgb(0_0_0/0.25)_65%,rgb(0_0_0/0.65)_100%)]" /> {/* taste-skill-ignore: velo sul video */}
       </div>
 
       {children}
 
-      <a
-        href={next}
-        className="hero-bob absolute bottom-6 left-1/2 z-10 hidden size-11 -translate-x-1/2 items-center justify-center rounded-full text-on-brand transition-colors hover:bg-white/10 md:inline-flex"
-      >
-        <ChevronDown className="size-7" aria-hidden />
-        <span className="sr-only">Scorri alle sezioni</span>
-      </a>
       {/* Solo l'icona, senza riquadro: la pausa resta per WCAG 2.2.2 (movimento automatico oltre 5 secondi). */}
       {!reduced && (
         <button
@@ -96,7 +89,7 @@ export function HeroSlides({ slides, next, children }: { slides: HeroSlide[]; ne
             setBlocked(false);
             setPaused(playing);
           }}
-          className="absolute right-4 bottom-6 z-10 inline-flex size-10 items-center justify-center rounded-full text-on-brand/70 transition-colors hover:bg-white/10 hover:text-on-brand md:right-6"
+          className="absolute right-3 bottom-1 z-10 inline-flex size-10 items-center justify-center rounded-full text-on-brand/70 transition-colors hover:bg-white/10 hover:text-on-brand md:right-6"
         >
           {playing ? <Pause className="size-5" aria-hidden /> : <Play className="size-5" aria-hidden />}
           <span className="sr-only">{playing ? "Ferma il video" : "Riproduci il video"}</span>

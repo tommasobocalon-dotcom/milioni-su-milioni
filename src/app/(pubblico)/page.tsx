@@ -16,7 +16,7 @@ export const metadata: Metadata = { alternates: { canonical: "/" } };
 export default function HomePage() {
   return (
     <>
-      <Hero next="#da-dove-partire" />
+      <Hero />
       <EntryBlocks id="da-dove-partire" />
       <Suspense fallback={<div className="h-[26rem] bg-page" aria-hidden />}>
         <SponsorStrip />

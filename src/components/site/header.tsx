@@ -3,6 +3,7 @@ import { Menu } from "lucide-react";
 import { getCategories } from "@/lib/data/catalog";
 import { ExploreMenu, HeaderFrame, HeaderSearch } from "./header-client";
 import { Wordmark } from "./wordmark";
+import { cn } from "@/lib/utils";
 
 const SECTIONS = [
   { href: "/trova-professionista", label: "Trova un professionista", note: "Tecnici e artigiani, con prezzi indicativi" },
@@ -11,7 +12,21 @@ const SECTIONS = [
   { href: "/come-funziona", label: "Come funziona", note: "Cerchi, confronti e vieni richiamato" },
 ];
 
-/** Navbar sul modello di Thumbtack: marchio a sinistra, Esplora, Chi siamo, Area clienti e Area aziende a destra. */
+/** Voci dirette accanto al marchio; lasciano il posto alla ricerca compatta quando compare. */
+const MAIN_LINKS = [
+  { href: "/trova-casa", label: "Trova casa" },
+  { href: "/trova-professionista", label: "Trova un professionista" },
+  { href: "/chi-siamo", label: "Chi siamo" },
+];
+
+/** Voce della barra: testo bianco sul verde bosco o sul video, contorno bianco da tastiera. */
+const BAR_ITEM =
+  "inline-flex h-11 items-center rounded-full px-4 text-body font-medium whitespace-nowrap text-on-brand transition-colors hover:bg-white/15 focus-visible:outline-white";
+
+/**
+ * Navbar unica per tutte le pagine (cliente, 26/12/2026): stesse voci nello stesso posto, trasparente sopra la hero della Home
+ * e verde bosco altrove o appena la pagina scorre.
+ */
 export async function SiteHeader() {
   const categories = (await getCategories())
     .filter((c) => c.partnerType !== "agency")
@@ -19,36 +34,33 @@ export async function SiteHeader() {
 
   return (
     <HeaderFrame>
-      <div className="flex h-[72px] items-center gap-4 px-4 lg:gap-6">
-        <Wordmark className="text-xl" />
+      <div className="flex h-[72px] items-center gap-4 px-4 lg:gap-6 md:px-8 xl:px-14">
+        <Wordmark className="text-xl text-on-brand focus-visible:outline-white" />
+        <nav aria-label="Sezioni" className="hidden items-center xl:flex xl:hero-search-hidden:hidden">
+          {MAIN_LINKS.map((l) => (
+            <Link key={l.href} href={l.href} className={BAR_ITEM}>
+              {l.label}
+            </Link>
+          ))}
+        </nav>
         <HeaderSearch />
         <nav aria-label="Principale" className="ml-auto hidden items-center md:flex">
-          <div className="flex items-center lg:hero-search-hidden:max-xl:hidden">
-            <ExploreMenu sections={SECTIONS} categories={categories} />
-            <Link
-              href="/chi-siamo"
-              className="inline-flex h-[42px] items-center rounded-full px-4 text-body-s text-ink-2 transition-colors hover:text-ink"
-            >
-              Chi siamo
-            </Link>
-          </div>
-          <Link
-            href="/accedi"
-            className="ml-2 inline-flex h-[42px] items-center rounded-full px-5 text-body-s font-bold text-ink transition-colors hover:bg-subtle"
-          >
+          <ExploreMenu sections={SECTIONS} categories={categories} />
+          {/* Sotto xl le voci dirette non ci stanno: Chi siamo resta qui. */}
+          <Link href="/chi-siamo" className={cn(BAR_ITEM, "lg:hero-search-hidden:hidden xl:hidden")}>
+            Chi siamo
+          </Link>
+          <Link href="/accedi" className={BAR_ITEM}>
             Area clienti
           </Link>
-          <Link
-            href="/accedi/azienda"
-            className="ml-2 inline-flex h-[42px] items-center rounded-full px-5 text-body-s font-bold text-ink transition-colors hover:bg-subtle"
-          >
+          <Link href="/accedi/azienda" className={BAR_ITEM}>
             Area aziende
           </Link>
         </nav>
 
         {/* Menu mobile senza JavaScript */}
         <details className="relative ml-auto md:hidden">
-          <summary className="flex size-11 cursor-pointer list-none items-center justify-center rounded-full hover:bg-subtle [&::-webkit-details-marker]:hidden">
+          <summary className="flex size-11 cursor-pointer list-none items-center justify-center rounded-full text-on-brand hover:bg-white/15 focus-visible:outline-white [&::-webkit-details-marker]:hidden">
             <Menu className="size-6" aria-hidden />
             <span className="sr-only">Apri il menu</span>
           </summary>

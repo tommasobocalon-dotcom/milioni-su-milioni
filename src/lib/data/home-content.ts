@@ -4,16 +4,19 @@
 export const HERO_SEARCH_ID = "ricerca-hero";
 
 /**
- * Video della hero (in `public/hero/`, 720p senza audio, ~1-2 MB) con la prima immagine come poster.
+ * Video della hero (in `public/hero/`, 1600x900 senza audio, ~2 MB) con la prima immagine come poster.
  * Sono in cache nel browser per un anno (next.config.ts): un video nuovo va salvato con un nome nuovo.
  */
 export type HeroSlide = { video: string; poster: string };
 
-/** Video che scorrono dietro la hero, uno dopo l'altro; con uno solo va in loop. */
+/**
+ * Video che scorrono dietro la hero, uno dopo l'altro; con uno solo va in loop.
+ * Tre storie di tre scene (26/12/2026): villa veneta, casa moderna, casale in ristrutturazione.
+ */
 export const HERO_SLIDES: HeroSlide[] = [
-  { video: "/hero/giardino-720.mp4", poster: "/hero/giardino-720.jpg" },
-  { video: "/hero/sala-720-8s.mp4", poster: "/hero/sala-720.jpg" },
-  { video: "/hero/cucina-720-8s.mp4", poster: "/hero/cucina-720.jpg" },
+  { video: "/hero/villa-900.mp4", poster: "/hero/villa-900.jpg" },
+  { video: "/hero/moderna-900.mp4", poster: "/hero/moderna-900.jpg" },
+  { video: "/hero/cantiere-900.mp4", poster: "/hero/cantiere-900.jpg" },
 ];
 
 /** Le sette province con uno slogan breve e il capoluogo da cercare. Chiave: sigla. */
