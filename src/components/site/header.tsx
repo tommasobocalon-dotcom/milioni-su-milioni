@@ -19,13 +19,13 @@ const MAIN_LINKS = [
   { href: "/chi-siamo", label: "Chi siamo" },
 ];
 
-/** Voce della barra: testo bianco sul verde bosco o sul video, contorno bianco da tastiera. */
+/** Voce della barra: scura sulla barra bianca, bianca sopra il video della hero. */
 const BAR_ITEM =
-  "inline-flex h-11 items-center rounded-full px-4 text-body font-medium whitespace-nowrap text-on-brand transition-colors hover:bg-white/15 focus-visible:outline-white";
+  "inline-flex h-11 items-center rounded-full px-4 text-body font-medium whitespace-nowrap text-ink transition-colors hover:bg-subtle over-hero:text-on-brand over-hero:hover:bg-white/15 over-hero:focus-visible:outline-white";
 
 /**
  * Navbar unica per tutte le pagine (cliente, 26/12/2026): stesse voci nello stesso posto, trasparente sopra la hero della Home
- * e verde bosco altrove o appena la pagina scorre.
+ * e bianca altrove o appena la pagina scorre.
  */
 export async function SiteHeader() {
   const categories = (await getCategories())
@@ -35,7 +35,7 @@ export async function SiteHeader() {
   return (
     <HeaderFrame>
       <div className="flex h-[72px] items-center gap-4 px-4 lg:gap-6 md:px-8 xl:px-14">
-        <Wordmark className="text-xl text-on-brand focus-visible:outline-white" />
+        <Wordmark className="text-xl over-hero:text-on-brand over-hero:focus-visible:outline-white" />
         <nav aria-label="Sezioni" className="hidden items-center xl:flex xl:hero-search-hidden:hidden">
           {MAIN_LINKS.map((l) => (
             <Link key={l.href} href={l.href} className={BAR_ITEM}>
@@ -60,7 +60,7 @@ export async function SiteHeader() {
 
         {/* Menu mobile senza JavaScript */}
         <details className="relative ml-auto md:hidden">
-          <summary className="flex size-11 cursor-pointer list-none items-center justify-center rounded-full text-on-brand hover:bg-white/15 focus-visible:outline-white [&::-webkit-details-marker]:hidden">
+          <summary className="flex size-11 cursor-pointer list-none items-center justify-center rounded-full hover:bg-subtle over-hero:text-on-brand over-hero:hover:bg-white/15 over-hero:focus-visible:outline-white [&::-webkit-details-marker]:hidden">
             <Menu className="size-6" aria-hidden />
             <span className="sr-only">Apri il menu</span>
           </summary>

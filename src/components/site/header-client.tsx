@@ -35,7 +35,7 @@ export function HeaderFrame({ children }: { children: React.ReactNode }) {
     <header
       data-scrolled={scrolled}
       onClick={closeMenus}
-      className="group/header sticky top-0 z-40 bg-brand transition-[background-color,box-shadow] duration-200 data-[scrolled=true]:shadow-float over-hero:bg-transparent"
+      className="group/header sticky top-0 z-40 bg-surface transition-[background-color,box-shadow] duration-200 data-[scrolled=true]:shadow-float over-hero:bg-transparent"
     >
       {children}
     </header>
@@ -153,7 +153,7 @@ export function ExploreMenu({ sections, categories }: { sections: ExploreLink[];
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((o) => !o)}
-        className="inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-body font-medium text-on-brand transition-colors hover:bg-white/15 focus-visible:outline-white aria-expanded:bg-white/15"
+        className="inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-body font-medium text-ink transition-colors hover:bg-subtle over-hero:text-on-brand over-hero:hover:bg-white/15 over-hero:focus-visible:outline-white aria-expanded:bg-subtle over-hero:aria-expanded:bg-white/15"
       >
         Esplora
         <ChevronDown className={cn("size-4 transition-transform duration-200", open && "rotate-180")} aria-hidden />

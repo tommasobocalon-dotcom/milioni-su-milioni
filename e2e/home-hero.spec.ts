@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 /** Hero della Home (26/12/2026): navbar trasparente sopra i video, voci dirette, ricerca in fondo. */
 
-test("le voci sopra la hero portano alle pagine giuste e la navbar diventa verde", async ({ page }) => {
+test("le voci sopra la hero portano alle pagine giuste e la navbar diventa bianca", async ({ page }) => {
   const header = page.locator("header").first();
   const links: [string, RegExp][] = [
     ["Trova casa", /\/trova-casa$/],
@@ -16,15 +16,15 @@ test("le voci sopra la hero portano alle pagine giuste e la navbar diventa verde
     await expect(header).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     await header.getByRole("link", { name, exact: true }).click();
     await expect(page).toHaveURL(url);
-    // Next tiene la Home nascosta nel DOM: la navbar non deve restare trasparente (scritte bianche su sfondo chiaro).
-    if (!url.source.includes("accedi")) await expect(header).toHaveCSS("background-color", "rgb(36, 62, 54)");
+    // Next tiene la Home nascosta nel DOM: la navbar non deve restare trasparente (scritte bianche su bianco).
+    if (!url.source.includes("accedi")) await expect(header).toHaveCSS("background-color", "rgb(255, 255, 255)");
     await page.goBack();
     await expect(page.getByRole("heading", { level: 1, name: /Per ogni immobile/ })).toBeVisible();
   }
 
-  // Appena si scorre la navbar diventa verde, con le stesse voci.
+  // Appena si scorre la navbar diventa bianca, con le stesse voci.
   await page.mouse.wheel(0, 300);
-  await expect(header).toHaveCSS("background-color", "rgb(36, 62, 54)");
+  await expect(header).toHaveCSS("background-color", "rgb(255, 255, 255)");
   await expect(header.getByRole("link", { name: "Trova casa" })).toBeVisible();
   await header.getByRole("button", { name: "Esplora" }).click();
   await header.getByRole("link", { name: /^Ispirazione/ }).click();
