@@ -43,10 +43,16 @@ export default function HomePage() {
 async function Provinces() {
   const [categories, places, openCodes] = await Promise.all([getCategories(), getMunicipalities(), getOpenProvinceCodes()]);
   return (
-    <ProvinceExplorer
-      categories={categories.map(({ id, name, partnerType }) => ({ id, name, partnerType }))}
-      places={places.map(({ id, name, provinceCode }) => ({ id, name, provinceCode }))}
-      openCodes={openCodes}
-    />
+    <>
+      <ProvinceExplorer
+        categories={categories.map(({ id, name, partnerType }) => ({ id, name, partnerType }))}
+        places={places.map(({ id, name, provinceCode }) => ({ id, name, provinceCode }))}
+        openCodes={openCodes}
+      />
+      {/* "Cerca la tua città" vale per tutto il Veneto; la ricerca della hero suggerisce solo le province aperte. */}
+      <datalist id="comuni-tutti">
+        {places.flatMap((p) => [p.name, ...p.aliases].map((name) => <option key={`${p.id}-${name}`} value={`${name} (${p.provinceCode})`} />))}
+      </datalist>
+    </>
   );
 }

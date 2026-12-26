@@ -1,4 +1,4 @@
-import { getMunicipalities } from "@/lib/data/catalog";
+import { getMunicipalities, getOpenProvinceCodes } from "@/lib/data/catalog";
 import { HERO_SLIDES } from "@/lib/data/home-content";
 import { HeroSearchWatcher } from "@/components/site/header-client";
 import { HeroSearchForm } from "./hero-search-form";
@@ -10,7 +10,10 @@ import { HeroSlides } from "./hero-slides";
  * La ricerca porta a /cerca (PRD §5.1). `data-hero` rende trasparente la navbar (variante over-hero in globals.css).
  */
 export async function Hero() {
-  const places = await getMunicipalities();
+  // Suggeriti solo i comuni delle province aperte (cliente, 26/12/2026): oggi Treviso, le altre si aggiungono da sole
+  // quando si aprono da Gestionale → Zone. Un comune fuori zona scritto a mano resta valido: /cerca spiega che non è ancora attivo.
+  const [municipalities, openCodes] = await Promise.all([getMunicipalities(), getOpenProvinceCodes()]);
+  const places = municipalities.filter((p) => openCodes.includes(p.provinceCode));
 
   return (
     <section

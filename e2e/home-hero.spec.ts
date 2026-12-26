@@ -43,6 +43,16 @@ test("la ricerca della hero avvisa se è vuota e porta ai risultati", async ({ p
   await expect(page).toHaveURL(/\/trova-professionista\?.*dove=Treviso/i);
 });
 
+test("la hero suggerisce solo i comuni delle province aperte, Cerca la tua città tutto il Veneto", async ({ page }) => {
+  await page.goto("/");
+  const options = (id: string) => page.locator(`datalist#${id} option`).evaluateAll((o) => o.map((x) => (x as HTMLOptionElement).value));
+  const hero = await options("comuni-veneto");
+  expect(hero).toContain("Treviso (TV)");
+  expect(hero.filter((v) => v.endsWith("(BL)"))).toEqual([]);
+  await expect(page.locator("datalist#comuni-tutti")).toBeAttached();
+  expect(await options("comuni-tutti")).toEqual(expect.arrayContaining(["Belluno (BL)", "Mestre (VE)"]));
+});
+
 test("il pulsante pausa ferma e fa ripartire il video", async ({ page }) => {
   await page.goto("/");
   const playing = () => page.locator("[data-hero] video").evaluateAll((v) => v.some((x) => !(x as HTMLVideoElement).paused));

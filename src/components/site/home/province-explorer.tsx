@@ -143,7 +143,7 @@ export function ProvinceExplorer({ categories, places, openCodes }: { categories
               <input
                 id="cerca-citta-input"
                 name="dove"
-                list="comuni-veneto"
+                list="comuni-tutti"
                 placeholder="Es. Mestre, Castelfranco"
                 autoComplete="off"
                 className="w-full min-w-0 bg-transparent text-body text-ink placeholder:text-ink-2 focus:outline-none"
