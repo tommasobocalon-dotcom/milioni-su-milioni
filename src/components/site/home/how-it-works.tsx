@@ -36,9 +36,9 @@ const STEPS = [
 const STEP_MS = 6000;
 
 /**
- * "Come funziona" sul modello di Thumbtack: i passi a sinistra (elenco ordinato, CLAUDE.md), a destra un telefono
+ * "Come funziona" sul modello di Thumbtack: i passi a sinistra (elenco ordinato, CLAUDE.md), a destra un computer
  * che mostra la schermata del passo. Avanza da solo finché nessuno tocca, si ferma fuori schermo
- * e con "riduci movimento". Il telefono è un'illustrazione: per i lettori di schermo contano i passi.
+ * e con "riduci movimento". Il computer è un'illustrazione: per i lettori di schermo contano i passi.
  */
 export function HowItWorks() {
   const [active, setActive] = useState(0);
@@ -157,9 +157,9 @@ export function HowItWorks() {
 
           <div
             data-reveal
-            className="relative flex justify-center rounded-xl sage-wash px-6 py-12 md:py-16"
+            className="relative flex items-center justify-center rounded-xl sage-wash px-3 py-12 sm:px-6 md:py-16 lg:self-stretch"
           >
-            <Phone active={active} />
+            <Laptop active={active} />
           </div>
         </div>
       </div>
@@ -167,8 +167,13 @@ export function HowItWorks() {
   );
 }
 
-/** Telefono disegnato in HTML con le schermate vere dell'app, senza nomi, voti o prezzi inventati. */
-function Phone({ active }: { active: number }) {
+/**
+ * MacBook disegnato in HTML con le schermate vere del sito, senza nomi, voti o prezzi inventati.
+ * È disegnato a misura fissa (460x282) e ridimensionato in blocco sulla larghezza del riquadro:
+ * tan(atan2()) trasforma il rapporto fra due lunghezze in un numero per `scale`. La larghezza passa da
+ * `--laptop-w` (@property in globals.css) perché Safari sbaglia i cqw scritti direttamente dentro atan2().
+ */
+function Laptop({ active }: { active: number }) {
   const screens = [
     <ScreenSearch key="s" />,
     <ScreenCompare key="c" />,
@@ -179,63 +184,72 @@ function Phone({ active }: { active: number }) {
     <div
       aria-hidden
       data-ui
-      className="w-[17.5rem] rounded-[2.75rem] bg-neutro-900 p-2.5 select-none md:w-[18.5rem]"
+      className="@container relative aspect-[460/282] w-full max-w-[40rem] select-none"
     >
-      <div className="relative h-[36rem] overflow-hidden rounded-[2.2rem] bg-page text-ink">
-        <div className="flex items-center justify-between px-6 pt-3 pb-1 text-[11px] font-semibold">
-          <span>9:41</span>
-          <span className="h-5 w-20 rounded-full bg-neutro-900" />
-          <span className="flex items-center gap-1">
-            <span className="h-2.5 w-4 rounded-[3px] border border-ink" />
-          </span>
-        </div>
-        {screens.map((screen, i) => (
-          <div
-            key={i}
-            className={cn(
-              "absolute inset-x-0 top-9 bottom-0 flex flex-col px-4 pb-5 transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]",
-              i === active
-                ? "translate-y-0 opacity-100"
-                : "pointer-events-none translate-y-4 opacity-0",
-            )}
-          >
-            {screen}
+      <div className="absolute top-0 left-0 h-[282px] w-[460px] origin-top-left [--laptop-w:100cqw] [scale:tan(atan2(var(--laptop-w),460px))]">
+        {/* Schermo */}
+        <div className="relative mx-auto h-[270px] w-[412px] rounded-t-[16px] bg-neutro-900 p-[8px] pb-[10px]">
+          <span className="absolute top-[7px] left-1/2 z-10 h-[9px] w-[52px] -translate-x-1/2 rounded-b-[5px] bg-neutro-900" />
+          <div className="relative h-full overflow-hidden rounded-t-[9px] bg-page text-ink">
+            <div className="flex h-[26px] items-center border-b border-line bg-surface px-3">
+              <span className="flex gap-1">
+                {[0, 1, 2].map((i) => (
+                  <span key={i} className="size-[7px] rounded-full bg-neutro-300" />
+                ))}
+              </span>
+              <span className="ml-auto text-[10px] font-medium text-ink-2">
+                gecoitalia.it
+              </span>
+            </div>
+            {screens.map((screen, i) => (
+              <div
+                key={i}
+                className={cn(
+                  "absolute inset-x-0 top-[26px] bottom-0 flex flex-col px-5 pt-3 pb-3.5 transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                  i === active
+                    ? "translate-y-0 opacity-100"
+                    : "pointer-events-none translate-y-4 opacity-0",
+                )}
+              >
+                {screen}
+              </div>
+            ))}
           </div>
-        ))}
+        </div>
+        {/* Base in alluminio con l'incavo per aprirlo */}
+        <div className="relative h-[12px] rounded-t-[2px] rounded-b-[10px] border-t border-neutro-200 bg-neutro-300">
+          <span className="absolute top-0 left-1/2 h-[5px] w-[72px] -translate-x-1/2 rounded-b-[5px] bg-neutro-400" />
+        </div>
       </div>
     </div>
   );
 }
 
-function AppBar({ title }: { title: string }) {
-  return (
-    <p className="pt-3 pb-4 font-display text-[1.375rem] leading-tight">
-      {title}
-    </p>
-  );
+function ScreenTitle({ title }: { title: string }) {
+  return <p className="font-display text-[18px] leading-tight">{title}</p>;
 }
 
 function ScreenSearch() {
   return (
     <>
-      <AppBar title="Di cosa hai bisogno?" />
-      <div className="flex flex-col gap-2 rounded-lg bg-surface p-2 shadow-float">
-        <div className="flex items-center gap-2 rounded-md bg-page px-3 py-2.5 text-[13px]">
-          <Search className="size-4 shrink-0" />
+      <ScreenTitle title="Di cosa hai bisogno?" />
+      <div className="mt-2.5 flex items-center gap-2 rounded-lg bg-surface p-1.5 text-[12px] shadow-float">
+        <span className="flex flex-1 items-center gap-1.5 rounded-md bg-page px-2.5 py-2">
+          <Search className="size-3.5 shrink-0" />
           <span>
             Rifare il bagno
-            <span className="phone-caret ml-px inline-block h-3.5 w-px translate-y-0.5 bg-ink" />{" "}
-            {/* taste-skill-ignore: cursore del campo, dentro il telefono data-ui */}
+            <span className="phone-caret ml-px inline-block h-3 w-px translate-y-0.5 bg-ink" />{" "}
+            {/* taste-skill-ignore: cursore del campo, dentro il computer data-ui */}
           </span>
-        </div>
-        <div className="flex items-center gap-2 rounded-full border border-line px-3 py-2 text-[13px]">
-          <MapPin className="size-4 shrink-0 text-ink-2" /> Mestre (VE)
-        </div>
+        </span>
+        <span className="flex items-center gap-1.5 whitespace-nowrap">
+          <MapPin className="size-3.5 shrink-0 text-ink-2" /> Mestre (VE)
+        </span>
+        <span className="rounded-full bg-brand px-3.5 py-2 font-semibold text-on-brand">
+          Cerca
+        </span>
       </div>
-      <p className="mt-5 mb-2 text-[11px] font-bold text-ink-2 uppercase">
-        Suggerimenti
-      </p>
-      <ul className="flex flex-col rounded-lg bg-surface text-[13px]">
+      <ul className="mt-2.5 flex flex-col rounded-lg bg-surface text-[12px]">
         {[
           "Rifacimento bagno · Idraulici",
           "Imprese di ristrutturazioni",
@@ -244,21 +258,18 @@ function ScreenSearch() {
           <li
             key={t}
             className={cn(
-              "flex items-center gap-2.5 px-3 py-2.5 whitespace-nowrap",
+              "flex items-center gap-2 px-3 py-[3px] whitespace-nowrap",
               i > 0 && "border-t border-line",
             )}
           >
             {" "}
-            {/* taste-skill-ignore: elenco dell'app nel telefono data-ui */}
-            <Search className="size-3.5 shrink-0 text-ink-2" />
+            {/* taste-skill-ignore: elenco del sito nel computer data-ui */}
+            <Search className="size-3 shrink-0 text-ink-2" />
             {t}
           </li>
         ))}
       </ul>
-      <p className="mt-5 mb-2 text-[11px] font-bold text-ink-2 uppercase">
-        Più cercati
-      </p>
-      <div className="flex flex-wrap gap-1.5 text-[11px] font-medium text-brand">
+      <div className="mt-auto flex gap-1.5 text-[11px] font-medium whitespace-nowrap text-brand">
         {["Certificato APE", "Valutazione casa", "Cappotto termico"].map(
           (t) => (
             <span key={t} className="rounded-full bg-subtle px-2.5 py-1">
@@ -267,9 +278,6 @@ function ScreenSearch() {
           ),
         )}
       </div>
-      <span className="mt-auto inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-brand text-[13px] font-semibold text-on-brand">
-        Trova chi fa per te
-      </span>
     </>
   );
 }
@@ -277,33 +285,32 @@ function ScreenSearch() {
 function ScreenCompare() {
   return (
     <>
-      <AppBar title="Idraulici a Venezia" />
-      <div className="mb-3 flex gap-1.5 text-[11px] font-semibold">
-        <span className="inline-flex items-center gap-1 rounded-full bg-brand px-2.5 py-1 text-on-brand">
-          <SlidersHorizontal className="size-3" /> Filtri
-        </span>
-        <span className="rounded-full bg-surface px-2.5 py-1 whitespace-nowrap">
-          Verificati
-        </span>
-        <span className="rounded-full bg-surface px-2.5 py-1 whitespace-nowrap">
-          Con prezzi
-        </span>
+      <div className="flex items-center justify-between">
+        <ScreenTitle title="Idraulici a Venezia" />
+        <div className="flex gap-1.5 text-[10px] font-semibold whitespace-nowrap">
+          <span className="inline-flex items-center gap-1 rounded-full bg-brand px-2.5 py-1 text-on-brand">
+            <SlidersHorizontal className="size-3" /> Filtri
+          </span>
+          <span className="rounded-full bg-surface px-2.5 py-1">
+            Verificati
+          </span>
+        </div>
       </div>
-      <div className="flex flex-col gap-2.5">
+      <div className="mt-3 grid flex-1 grid-cols-2 gap-2.5">
         {[0, 1].map((i) => (
           <div
             key={i}
             className="flex flex-col gap-2 rounded-lg border border-line bg-surface p-3"
           >
             <div className="flex items-center gap-2.5">
-              <span className="inline-flex size-9 items-center justify-center rounded-md bg-brand-soft text-brand">
+              <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-brand-soft text-brand">
                 <Wrench className="size-4" />
               </span>
               <span className="flex flex-1 flex-col gap-1.5">
                 <span
                   className={cn(
                     "h-2.5 rounded-full bg-neutro-200",
-                    i === 0 ? "w-28" : "w-24",
+                    i === 0 ? "w-20" : "w-16",
                   )}
                 />
                 <span className="inline-flex items-center gap-1 text-[10px] font-medium text-primary">
@@ -311,13 +318,13 @@ function ScreenCompare() {
                 </span>
               </span>
             </div>
-            <span className="flex items-center gap-1.5 text-[10px] text-ink-2">
+            <span className="flex items-center gap-1.5 text-[10px] whitespace-nowrap text-ink-2">
               <Clock className="size-3" /> Tempo medio di risposta
             </span>
-            <span className="self-start rounded-full bg-subtle px-2 py-0.5 text-[10px] font-medium text-brand">
-              Prezzi indicativi nel listino
+            <span className="self-start rounded-full bg-subtle px-2 py-0.5 text-[10px] font-medium whitespace-nowrap text-brand">
+              Prezzi indicativi
             </span>
-            <span className="mt-0.5 inline-flex h-8 items-center justify-center rounded-md bg-primary text-[11px] font-semibold text-on-brand">
+            <span className="mt-auto inline-flex h-8 items-center justify-center rounded-md bg-primary text-[11px] font-semibold text-on-brand">
               Richiedi contatto
             </span>
           </div>
@@ -330,25 +337,23 @@ function ScreenCompare() {
 function ScreenRequest() {
   return (
     <>
-      <div className="pt-3">
-        <p className="text-[11px] font-semibold text-ink-2">Passo 3 di 5</p>
-        <span className="mt-1.5 block h-1 rounded-full bg-subtle">
-          <span className="block h-full w-3/5 rounded-full bg-primary" />
-        </span>
-      </div>
-      <AppBar title="Quando vorresti iniziare?" />
-      <ul className="flex flex-col gap-2 text-[13px]">
+      <p className="text-[10px] font-semibold text-ink-2">Passo 3 di 4</p>
+      <span className="mt-1 mb-2.5 block h-1 shrink-0 rounded-full bg-subtle">
+        <span className="block h-full w-3/4 rounded-full bg-primary" />
+      </span>
+      <ScreenTitle title="Quando vorresti iniziare?" />
+      <ul className="mt-2.5 grid grid-cols-2 gap-2 text-[12px]">
         {TIMINGS.map((t, i) => (
           <li
             key={t}
             className={cn(
-              "flex items-center gap-2.5 rounded-md border bg-surface px-3 py-2.5",
+              "flex items-center gap-2 rounded-md border bg-surface px-3 py-2 whitespace-nowrap",
               i === 0 ? "border-primary bg-subtle" : "border-line",
             )}
           >
             <span
               className={cn(
-                "inline-flex size-4 items-center justify-center rounded-full border",
+                "inline-flex size-3.5 shrink-0 items-center justify-center rounded-full border",
                 i === 0 ? "border-primary" : "border-neutro-300",
               )}
             >
@@ -358,12 +363,14 @@ function ScreenRequest() {
           </li>
         ))}
       </ul>
-      <div className="mt-4 flex items-center gap-2.5 rounded-md bg-surface px-3 py-2.5 text-[11px] text-ink-2">
-        <Check className="size-4 text-primary" /> Email confermata
+      <div className="mt-auto flex items-center justify-between">
+        <span className="flex items-center gap-1.5 text-[11px] text-ink-2">
+          <Check className="size-3.5 text-primary" /> Email confermata
+        </span>
+        <span className="rounded-full bg-brand px-6 py-2 text-[12px] font-semibold text-on-brand">
+          Continua
+        </span>
       </div>
-      <span className="mt-auto inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-brand text-[13px] font-semibold text-on-brand">
-        Continua
-      </span>
     </>
   );
 }
@@ -371,27 +378,26 @@ function ScreenRequest() {
 function ScreenDone() {
   return (
     <>
-      <div className="flex flex-col items-center pt-8 text-center">
-        <span className="inline-flex size-16 items-center justify-center rounded-full bg-subtle text-primary">
-          <Check className="size-8" strokeWidth={2.5} />
+      <div className="flex flex-col items-center text-center">
+        <span className="inline-flex size-10 items-center justify-center rounded-full bg-subtle text-primary">
+          <Check className="size-5" strokeWidth={2.5} />
         </span>
-        <p className="mt-4 font-display text-[1.375rem]">Richiesta inviata!</p>
-        <p className="mt-1.5 px-2 text-[13px] text-ink-2">
+        <p className="mt-1.5 font-display text-[18px] leading-tight">
+          Richiesta inviata!
+        </p>
+        <p className="mt-1 text-[12px] text-ink-2">
           Ti richiameranno nella fascia che hai scelto:
         </p>
-        <span className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-surface px-3 py-1.5 text-[13px] font-semibold">
+        <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-surface px-3 py-1 text-[12px] font-semibold">
           <Clock className="size-3.5" /> 14:00 – 18:00
         </span>
       </div>
-      <div className="mt-6 flex flex-col items-center gap-2 rounded-lg bg-surface p-4 text-center">
+      <div className="mt-auto flex flex-col items-center gap-0.5 rounded-lg bg-surface px-4 py-2.5 text-center">
         <p className="text-[12px] font-semibold">Non ti hanno chiamato?</p>
         <p className="text-[11px] text-ink-2">
           Ti proponiamo altri professionisti della tua zona
         </p>
       </div>
-      <span className="mt-auto inline-flex h-11 shrink-0 items-center justify-center rounded-full border border-primary text-[13px] font-semibold text-primary">
-        Torna alla ricerca
-      </span>
     </>
   );
 }

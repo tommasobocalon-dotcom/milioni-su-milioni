@@ -218,6 +218,13 @@
   to { transform: scale(1.12); }
 }
 
+/* Larghezza del MacBook di "Come funziona", convertita in px prima di calcolare la scala. */
+@property --laptop-w {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 460px;
+}
+
 @keyframes phone-caret {
   50% { opacity: 0; }
 }
