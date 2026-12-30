@@ -58,16 +58,16 @@ export const ABOUT_PHOTOS = {
     alt: "Coppia sul divano verde davanti a un tavolino pieno di biglietti da visita; sopra di loro una barra di ricerca con scritto gecoitalia.it",
   },
   businesses: {
-    src: "/foto/chi-siamo/cosa-imprese-materiali.jpg",
-    alt: "Materiali per la casa in ordine su un piano di pietra: piastrella alla veneziana, coppo, legno, cerniera, rubinetto e interruttore in ottone, un disegno arrotolato e una chiave",
+    src: "/foto/chi-siamo/cosa-imprese-attrezzi-luce.jpg",
+    alt: "Attrezzi dei mestieri della casa, un po' usati, in ordine su un tavolo chiaro: chiavi di casa, metro e matita, chiave inglese, cercafase, filo elettrico, pennello, cazzuola e un rotolo di disegni",
   },
   profile: {
-    src: "/foto/chi-siamo/cosa-scheda-modellino.jpg",
-    alt: "Modellino in legno di una villa veneta appoggiato sui disegni di progetto, con metro e matita",
+    src: "/foto/chi-siamo/cosa-scheda-bacheca-luce.jpg",
+    alt: "Bacheca di sughero con le foto dei lavori su case venete (tetto di coppi, travi, portici, pavimento alla veneziana) e un foglio scritto a mano con servizi e orari",
   },
   contact: {
-    src: "/foto/chi-siamo/cosa-contatto-davanzale.jpg",
-    alt: "Telefono, taccuino e tazzina su un davanzale di pietra, con la finestra aperta sulle vigne",
+    src: "/foto/chi-siamo/cosa-contatto-agenda-luce.jpg",
+    alt: "Telefono che squilla accanto a un'agenda marrone aperta con 7 marzo, 13:30 cerchiato a matita e una tazzina di caffè",
   },
 } satisfies Record<string, CategoryPhoto>;
 
