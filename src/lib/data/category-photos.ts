@@ -47,30 +47,27 @@ export const CATEGORY_PHOTOS: Record<string, CategoryPhoto> = {
   },
 };
 
-/** Foto della pagina Chi siamo, tutte nostre (22/12/2026), senza credito. Prima erano anche da Pexels: foto e crediti tolti. */
+/** Foto della pagina Chi siamo, tutte nostre (Higgsfield, 28-30/12/2026), senza credito. */
 export const ABOUT_PHOTOS = {
-  // Foto nostra (22/12/2026, Higgsfield con il cartello riscritto a mano), quindi senza credito.
   hero: {
-    src: "/foto/chi-siamo/apertura-vendesi.jpg",
-    alt: "Facciata bianca con persiane e porta verdi: un cartello VENDESI di un'agenzia immobiliare appeso alla finestra e un artigiano che monta la lampada accanto alla porta",
+    src: "/foto/chi-siamo/apertura-facciata.jpg",
+    alt: "Facciata bianca di una casa veneta al tramonto, con persiane e porta verdi e un artigiano che monta la lampada accanto alla porta",
   },
-  // Foto nostra (22/12/2026, Higgsfield ritoccata a mano), quindi senza credito.
   why: {
-    src: "/foto/chi-siamo/perche-esistiamo-divano.jpg",
+    src: "/foto/chi-siamo/perche-esistiamo-divano-calda.jpg",
     alt: "Coppia sul divano verde davanti a un tavolino pieno di biglietti da visita; sopra di loro una barra di ricerca con scritto gecoitalia.it",
   },
-  // Schede di "Che cosa facciamo": foto nostre (22/12/2026, Higgsfield ritoccate a mano, su fondo chiaro), senza credito.
   businesses: {
-    src: "/foto/chi-siamo/cosa-imprese-attrezzi-usati.jpg",
-    alt: "Attrezzi dei mestieri della casa, un po' usati, in ordine su un tavolo bianco: chiavi di casa, metro e matita, chiave inglese, cercafase, filo elettrico, pennello, cazzuola e un rotolo di disegni",
+    src: "/foto/chi-siamo/cosa-imprese-materiali.jpg",
+    alt: "Materiali per la casa in ordine su un piano di pietra: piastrella alla veneziana, coppo, legno, cerniera, rubinetto e interruttore in ottone, un disegno arrotolato e una chiave",
   },
   profile: {
-    src: "/foto/chi-siamo/cosa-scheda-bacheca.jpg",
-    alt: "Bacheca di sughero con le foto dei lavori su case venete (tetto di coppi, travi, portici, pavimento alla veneziana) e un foglio scritto a mano con servizi e orari",
+    src: "/foto/chi-siamo/cosa-scheda-modellino.jpg",
+    alt: "Modellino in legno di una villa veneta appoggiato sui disegni di progetto, con metro e matita",
   },
   contact: {
-    src: "/foto/chi-siamo/cosa-contatto-agenda-marrone.jpg",
-    alt: "Telefono che squilla accanto a un'agenda marrone aperta con 7 marzo, 13:30 cerchiato a matita e una tazzina di caffè",
+    src: "/foto/chi-siamo/cosa-contatto-davanzale.jpg",
+    alt: "Telefono, taccuino e tazzina su un davanzale di pietra, con la finestra aperta sulle vigne",
   },
 } satisfies Record<string, CategoryPhoto>;
 

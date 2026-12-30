@@ -82,22 +82,31 @@ const COMMITMENTS: { icon: LucideIcon; title: string; body: ReactNode }[] = [
 export default function AboutPage() {
   return (
     <>
-      {/* Apertura: testo a sinistra, il Veneto a destra (sul telefono la foto va sotto; affiancate già sul tablet in verticale, altrimenti la foto a tutta larghezza è troppo grande). */}
-      <section className="bg-brand text-on-brand">
-        <div className="container-page grid items-center gap-10 py-12 md:grid-cols-2 md:gap-8 md:py-16 lg:gap-10">
-          <div className="flex flex-col gap-6">
-            <h1 className="font-display text-h1 md:text-display-xl">Chi siamo</h1>
-            <p className="text-body-l text-on-brand-muted">
-              GecoItalia è un servizio online nato in Veneto che aiuta privati e famiglie a individuare, nella propria zona, le
-              agenzie immobiliari, gli studi tecnici e le imprese artigiane a cui affidarsi per la casa, e a mettersi in contatto
-              con loro in modo semplice e sicuro.
+      {/* Apertura: da computer titolo e testo stanno sul muro bianco della foto (misure in cqw, così restano sopra le persiane a
+          ogni larghezza); su telefono e tablet stanno sopra la foto. */}
+      <div className="@container mx-auto max-w-[120rem]">
+        <section className="container-page relative py-10 md:py-12 lg:aspect-[2/1] lg:max-w-none lg:p-0">
+          <div className="grid gap-4 md:grid-cols-2 md:items-end md:gap-8 lg:block">
+            <h1 className="font-display text-[3.5rem] leading-none [font-variation-settings:'wght'_450] tracking-[-0.04em] text-primary md:text-[4.5rem] lg:absolute lg:top-[2.5cqw] lg:left-[4cqw] lg:z-10 lg:text-[9cqw]">
+              Chi siamo
+            </h1>
+            <p className="text-body-l lg:absolute lg:top-[15.5cqw] lg:left-[12cqw] lg:z-10 lg:w-[20cqw] lg:text-[max(1rem,1.35cqw)] lg:leading-normal">
+              Un servizio online nato in Veneto, per trovare vicino a casa l&apos;agenzia, il tecnico o l&apos;artigiano a cui
+              affidarsi.
             </p>
           </div>
-          <div className="relative aspect-[4/3] overflow-hidden rounded-lg">
-            <Image src={ABOUT_PHOTOS.hero.src} alt={ABOUT_PHOTOS.hero.alt} fill priority sizes="(min-width: 768px) 45vw, 100vw" className="object-cover object-[50%_65%]" />
+          <div className="relative mt-8 aspect-[4/3] overflow-hidden rounded-xl md:aspect-[2/1] lg:absolute lg:inset-0 lg:mt-0 lg:aspect-auto lg:rounded-none min-[121rem]:rounded-b-xl">
+            <Image
+              src={ABOUT_PHOTOS.hero.src}
+              alt={ABOUT_PHOTOS.hero.alt}
+              fill
+              priority
+              sizes="(min-width: 1920px) 1920px, 100vw"
+              className="object-cover object-[85%_100%] lg:object-bottom"
+            />
           </div>
-        </div>
-      </section>
+        </section>
+      </div>
 
       <section aria-labelledby="perche" className="container-page grid items-center gap-10 py-16 md:grid-cols-[5fr_7fr] md:gap-8 md:py-20 lg:gap-10">
         {/* Sul tablet in verticale la colonna è stretta: foto verticale, alta quanto il testo accanto. */}
