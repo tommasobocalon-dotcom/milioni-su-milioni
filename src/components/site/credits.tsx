@@ -1,4 +1,4 @@
-import { ABOUT_PHOTOS, CATEGORY_PHOTOS, HOW_PHOTOS, type CategoryPhoto } from "@/lib/data/category-photos";
+import { CATEGORY_PHOTOS, PEXELS_PHOTOS, type CategoryPhoto } from "@/lib/data/category-photos";
 
 const ISTAT_CREDIT = {
   title: "Confini delle province del Veneto",
@@ -10,10 +10,11 @@ const ISTAT_CREDIT = {
 
 /**
  * Crediti di foto e mappa: le licenze CC BY e CC BY-SA di alcune foto e dei confini ISTAT chiedono di citare autore e licenza.
+ * Quelle di Pexels non lo chiedono, ma si citano lo stesso; foto e video fatti con l'IA si dichiarano (cliente, 31/12/2026).
  * Prima stavano nel footer; dal 20/11/2026 (cliente) stanno in fondo alla pagina Termini.
  */
 export function MediaCredits() {
-  const photos: CategoryPhoto[] = [...Object.values(CATEGORY_PHOTOS), ...Object.values(ABOUT_PHOTOS), ...Object.values(HOW_PHOTOS)];
+  const photos: CategoryPhoto[] = [...Object.values(PEXELS_PHOTOS), ...Object.values(CATEGORY_PHOTOS)];
   const credits = [
     ...new Map(photos.flatMap((p) => (p.credit ? [[p.credit.page, p.credit] as const] : []))).values(),
     ISTAT_CREDIT,
@@ -21,8 +22,13 @@ export function MediaCredits() {
   return (
     <section id="crediti" aria-labelledby="crediti-titolo" className="flex scroll-mt-24 flex-col gap-2">
       <h2 id="crediti-titolo" className="text-h3 font-semibold">
-        Crediti di foto e mappe
+        Crediti e licenze di foto, video e mappe
       </h2>
+      <p className="text-body">
+        La maggior parte delle foto e dei video del sito è stata creata con l&apos;intelligenza artificiale: i video in apertura della Home e le foto delle pagine Chi
+        siamo e Come funziona. Sono immagini illustrative e non mostrano aziende, clienti o lavori reali.
+      </p>
+      <p className="text-body">Le altre foto e la mappa sono di questi autori, usate con le licenze indicate:</p>
       <ul className="flex flex-col gap-1.5 text-body-s text-ink-2">
         {credits.map((cr) => (
           <li key={cr.page}>

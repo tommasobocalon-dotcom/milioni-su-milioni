@@ -6,6 +6,7 @@ import { getCategories } from "@/lib/data/catalog";
 import { getActiveCounts } from "@/lib/data/home";
 import { findService } from "@/lib/domain/service-alias";
 import { cn } from "@/lib/utils";
+import { PEXELS_PHOTOS } from "@/lib/data/category-photos";
 
 type Shortcut = { label: string; href: string };
 
@@ -25,7 +26,7 @@ const HOME_SHORTCUTS: Shortcut[] = [
 
 /**
  * I due grandi accessi della Home (PRD §5.1): professionisti a sinistra, agenzie a destra.
- * Ogni blocco ha una foto del mestiere (fornita dal cliente, in `public/foto/home/`), titolo, descrizione, scorciatoie e il bottone della ricerca.
+ * Ogni blocco ha una foto del mestiere (Pexels, `PEXELS_PHOTOS`), titolo, descrizione, scorciatoie e il bottone della ricerca.
  */
 export async function EntryBlocks({ id }: { id: string }) {
   const [categories, counts] = await Promise.all([getCategories(), getActiveCounts()]);
@@ -69,10 +70,7 @@ export async function EntryBlocks({ id }: { id: string }) {
         <div className="mx-auto grid max-w-4xl grid-cols-1 gap-6 sm:grid-cols-2 md:gap-20">
           <Block
             tone="sage"
-            photo={{
-              src: "/foto/home/professionisti-card-v2.jpg",
-              alt: "Artigiano che monta una finestra in una stanza in ristrutturazione",
-            }}
+            photo={PEXELS_PHOTOS.professionals}
             label="Tecnici e artigiani"
             title="Cerca professionisti"
             text="Geometri, tecnici e artigiani della tua zona, con prezzi indicativi e lavori già svolti."
@@ -83,8 +81,7 @@ export async function EntryBlocks({ id }: { id: string }) {
           <Block
             tone="sage"
             photo={{
-              src: "/foto/home/agenzia-card.jpg",
-              alt: "Agente immobiliare sorridente con il portatile sotto il braccio",
+              ...PEXELS_PHOTOS.agencies,
               position: "object-[50%_15%]",
             }}
             label="Agenzie immobiliari"

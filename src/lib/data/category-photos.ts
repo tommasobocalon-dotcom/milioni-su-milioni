@@ -5,7 +5,7 @@
 export type CategoryPhoto = {
   src: string;
   alt: string;
-  /** Assente per le foto nostre, che non vanno citate. */
+  /** Assente per le foto create con l'IA, dichiarate tutte insieme in MediaCredits. */
   credit?: { title: string; author?: string; license: string; licenseUrl: string; page: string };
 };
 
@@ -47,7 +47,28 @@ export const CATEGORY_PHOTOS: Record<string, CategoryPhoto> = {
   },
 };
 
-/** Foto della pagina Chi siamo, tutte nostre (Higgsfield, 28-30/12/2026), senza credito. */
+const PEXELS = { license: "Licenza Pexels", licenseUrl: "https://www.pexels.com/it-it/license/" };
+
+/** Foto di Pexels in Home (schede di ricerca) e Per i professionisti, riconosciute confrontandole con gli originali (31/12/2026). */
+export const PEXELS_PHOTOS = {
+  professionals: {
+    src: "/foto/home/professionisti-card-v2.jpg",
+    alt: "Artigiano che monta una finestra in una stanza in ristrutturazione",
+    credit: { title: "Artigiano che monta una finestra", author: "Ksenia Chernaya", ...PEXELS, page: "https://www.pexels.com/photo/faceless-handyman-mounting-window-in-new-house-5691551/" },
+  },
+  agencies: {
+    src: "/foto/home/agenzia-card.jpg",
+    alt: "Agente immobiliare sorridente con il portatile sotto il braccio",
+    credit: { title: "Donna sorridente con il portatile sotto il braccio", author: "Pavel Danilyuk", ...PEXELS, page: "https://www.pexels.com/photo/7518984/" },
+  },
+  forProfessionals: {
+    src: "/foto/per-i-professionisti-3.jpg",
+    alt: "Professionista che esamina un progetto con una coppia attorno a un tavolo",
+    credit: { title: "Coppia che guarda un progetto con un professionista", author: "Alena Darmel", ...PEXELS, page: "https://www.pexels.com/photo/man-and-woman-standing-near-brown-wooden-table-7641857/" },
+  },
+} satisfies Record<string, CategoryPhoto>;
+
+/** Foto della pagina Chi siamo, tutte create con l'IA (Higgsfield, 28-30/12/2026): dichiarate in MediaCredits. */
 export const ABOUT_PHOTOS = {
   hero: {
     src: "/foto/chi-siamo/apertura-facciata.jpg",
@@ -72,7 +93,7 @@ export const ABOUT_PHOTOS = {
 } satisfies Record<string, CategoryPhoto>;
 
 /**
- * Foto della pagina Come funziona, tutte nostre (22/12/2026, stessa villa dei volantini), senza credito.
+ * Foto della pagina Come funziona, tutte create con l'IA (22/12/2026, stessa villa dei volantini): dichiarate in MediaCredits.
  * Prima erano da Pexels: foto e crediti tolti.
  */
 export const HOW_PHOTOS = {

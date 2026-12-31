@@ -8,6 +8,7 @@ import { VERIFICATION_TIME } from "@/lib/domain/billing";
 import { FREE_LEADS } from "@/lib/domain/free-plan";
 import { REPORT_WINDOW_HOURS } from "@/lib/domain/lead-rules";
 import { planFeatures } from "@/lib/domain/plan-features";
+import { PEXELS_PHOTOS } from "@/lib/data/category-photos";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/per-i-professionisti" },
@@ -104,8 +105,8 @@ export default async function ForProfessionalsPage() {
           </div>
           <div className="relative aspect-[4/3] overflow-hidden rounded-lg">
             <Image
-              src="/foto/per-i-professionisti-3.jpg"
-              alt="Professionista che esamina un progetto con una coppia attorno a un tavolo"
+              src={PEXELS_PHOTOS.forProfessionals.src}
+              alt={PEXELS_PHOTOS.forProfessionals.alt}
               fill
               priority
               sizes="(min-width: 1024px) 40vw, 100vw"
